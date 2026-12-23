@@ -8,6 +8,7 @@ import pandas as pd
 
 from malha.cenarios.otimizacao import envoltoria, trocar
 from malha.cenarios.replicas import intervalo, parada_no_meio, replica
+from malha.conferidor import conferir
 from malha.config import Config
 from malha.dominio import Instancia
 from malha.etapas.comum import aprovar, gravar, gravar_tabela, ler, ler_plano, operacao
@@ -16,7 +17,7 @@ from malha.modelos.colunas import otimizar_com_rotas
 from malha.modelos.diretas import malha_de_hoje
 from malha.modelos.malha import otimizar
 from malha.paralelo import em_paralelo, rodar
-from malha.plano import Plano, e_hub
+from malha.plano import Plano, e_hub, medir
 
 SEM_LIMITE = 99.0  # dias
 SIMULADOS = ("hoje", "direta", "hubs", FINAL)
@@ -134,20 +135,26 @@ def _ganho_do_hub(sem_hub: float, m: dict) -> dict:
 def _sensibilidade(
     cfg: Config, malha: dict, hipoteses: dict[str, Instancia], medidas: dict[str, dict]
 ) -> dict[str, dict]:
-    """O ganho sobre a malha de hoje, com as duas medidas sob a mesma hipótese."""
-    casos = {"base": ("Como está", malha["hoje"]["custo"], malha[FINAL])}
+    """O ganho sobre a malha de hoje, com as duas medidas sob a mesma hipótese.
+
+    A de hoje entra mesmo que a hipótese a torne inviável: `hoje_cabe` diz se é o caso.
+    """
+    casos = {"base": ("Como está", malha["hoje"]["custo"], True, malha[FINAL])}
     for nome, inst in hipoteses.items():
+        hoje = malha_de_hoje(inst)
         rotulo = cfg["cenarios"]["sensibilidade"][nome]["nome"]
-        casos[nome] = rotulo, aprovar(inst, malha_de_hoje(inst))["custo"], medidas[nome]
+        cabe = not conferir(inst, hoje)
+        casos[nome] = rotulo, medir(inst, hoje)["custo"], cabe, medidas[nome]
     linhas = {
         nome: {
             "nome": rotulo,
             "hoje": hoje,
+            "hoje_cabe": cabe,
             "reducao": 1 - m["custo"] / hoje,
             "gap": max(0.0, 1 - m["limite"] / m["custo"]),
             "hub": _ganho_do_hub(m["custo_sem_hub"], m),
         }
-        for nome, (rotulo, hoje, m) in casos.items()
+        for nome, (rotulo, hoje, cabe, m) in casos.items()
     }
     tabela = pd.json_normalize(list(linhas.values()), sep="_").assign(cenario=list(linhas))
     gravar_tabela(

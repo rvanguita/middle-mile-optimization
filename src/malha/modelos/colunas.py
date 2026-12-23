@@ -249,6 +249,10 @@ def relaxar(modelo: ModeloDaMalha, iniciais: Iterable[Padrao] = ()) -> Relaxado:
     )
     padroes = list(modelo.padroes)
     posicoes = [colunas[j] for j in range(len(padroes))]
+    # Sem teto: a cobertura já impede passar de 1, e uma coluna presa no teto teria custo reduzido
+    # negativo, que se confundiria com o de uma rota que falta.
+    for j in posicoes:
+        highs.changeColBounds(j, 0.0, highspy.kHighsInf)
     conhecidos = set(padroes)
 
     def incluir(p: Padrao) -> bool:

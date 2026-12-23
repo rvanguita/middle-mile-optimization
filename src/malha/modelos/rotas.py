@@ -52,8 +52,12 @@ def _rotear(
     tipos: list[_Tipo],
     iteracoes: int,
     semente: int,
+    partida: list[list[int]] | None = None,
 ) -> list[tuple[int, list[int]]]:
-    """Rotas como (tipo, clientes na ordem). O ponto 0 da matriz é a origem; o cliente i é o i+1."""
+    """Rotas como (tipo, clientes na ordem). O ponto 0 da matriz é a origem; o cliente i é o i+1.
+
+    `partida` são rotas viáveis de onde começar. Sem ela, começa de uma rota por cliente.
+    """
     m = Model()
     pontos = [m.add_location(0, 0) for _ in range(len(distancia))]
     origem = m.add_depot(pontos[0])
@@ -74,16 +78,15 @@ def _rotear(
             if i != j:
                 m.add_edge(de, para, distance=int(distancia[i, j]))
     dados = m.data()
-    partida = Solution(
-        dados, [Route(dados, [c], _mais_barato(c, dados)) for c in range(len(entregas))]
-    )
+    comeco = partida or [[c] for c in range(len(entregas))]
+    inicial = Solution(dados, [Route(dados, r, _mais_barato(r, dados)) for r in comeco])
     r = m.solve(
         MaxIterations(iteracoes),
         seed=semente,
         collect_stats=False,
         display=False,
         params=SolveParams(penalty=PenaltyParams(max_penalty=PENALIDADE_MAXIMA)),
-        initial_solution=partida,
+        initial_solution=inicial,
     )
     if not r.is_feasible():
         raise RuntimeError("o roteirizador não achou rotas viáveis")
@@ -92,21 +95,26 @@ def _rotear(
     ]
 
 
-def _mais_barato(cliente: int, dados) -> int:
-    """O tipo de veículo da rota mais barata que atende só este cliente."""
-    rotas = {t: Route(dados, [cliente], t) for t in range(dados.num_vehicle_types)}
+def _mais_barato(clientes: list[int], dados) -> int:
+    """O tipo de veículo mais barato que faz esta rota."""
+    rotas = {t: Route(dados, clientes, t) for t in range(dados.num_vehicle_types)}
     viaveis = {
         t: r.distance_cost() + r.duration_cost() + r.fixed_vehicle_cost()
         for t, r in rotas.items()
         if r.is_feasible()
     }
     if not viaveis:
-        raise RuntimeError("há uma entrega que não cabe em nenhum veículo")
+        raise RuntimeError("há uma rota que não cabe em nenhum veículo")
     return min(viaveis, key=viaveis.get)
 
 
 def rotear(
-    inst: Instancia, origem: str, entregas: list[Entrega], iteracoes: int, semente: int = 0
+    inst: Instancia,
+    origem: str,
+    entregas: list[Entrega],
+    iteracoes: int,
+    semente: int = 0,
+    partida: list[list[int]] | None = None,
 ) -> list[tuple[str, str]]:
     """As rotas de um dia que entregam tudo com o menor frete: a linha e o veículo de cada uma."""
     custos, limites = inst.cfg["custos"], inst.cfg["limites"]
@@ -135,14 +143,15 @@ def rotear(
     ]
     return sorted(
         (SEPARADOR.join(entregas[c].loja for c in clientes), inst.de_loja[tipo].id)
-        for tipo, clientes in _rotear(cargas, distancia, tipos, iteracoes, semente)
+        for tipo, clientes in _rotear(cargas, distancia, tipos, iteracoes, semente, partida)
     )
 
 
 def roteirizar(inst: Instancia, plano: Plano, iteracoes: int, semente: int = 0) -> Plano:
     """O mesmo plano, com as lojas que saem da mesma origem nos mesmos dias juntas em rotas.
 
-    Só mexe nas linhas de um veículo por dia: as outras já enchem mais de um. Não olha o prazo.
+    Parte das rotas que o plano já tem. Só mexe nas linhas de um veículo por dia: as outras já
+    enchem mais de um. Não olha o prazo.
     """
     t = linhas(inst, plano)
     t = t[e_loja(t["linha"]) & (t["viagens"] == t["saidas"])]
@@ -155,12 +164,12 @@ def roteirizar(inst: Instancia, plano: Plano, iteracoes: int, semente: int = 0) 
     nova: dict[tuple[str, str], str] = {}  # origem e loja → linha
     viagens, saidas = [], []
     for (origem, dias), grupo in t.groupby(["origem", "saidas"]):
-        entregas = [
-            Entrega(loja, *(por_loja.loc[(origem, linha, loja)] / dias))
-            for linha in grupo["linha"]
-            for loja in paradas(linha)
-        ]
-        for linha, veiculo in rotear(inst, origem, entregas, iteracoes, semente):
+        entregas, partida = [], []
+        for linha in grupo["linha"]:
+            lojas = paradas(linha)
+            partida.append([len(entregas) + n for n in range(len(lojas))])
+            entregas += [Entrega(i, *(por_loja.loc[(origem, linha, i)] / dias)) for i in lojas]
+        for linha, veiculo in rotear(inst, origem, entregas, iteracoes, semente, partida):
             nova |= {(origem, loja): linha for loja in paradas(linha)}
             viagens.append((origem, linha, veiculo, dias))
             saidas.append((origem, linha, dias))

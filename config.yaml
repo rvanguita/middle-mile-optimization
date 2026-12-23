@@ -89,7 +89,7 @@ malha_atual: # hipótese: tudo sai direto do CD, e cada estado compra cada famí
 
 solver:
   gap: 0.01 # para quando a solução está comprovadamente a 1% do ótimo
-  gap_com_rotas: 0.005 # o mesmo, entre as rotas escolhidas pela geração de colunas
+  gap_com_rotas: 0.003 # o mesmo, entre as rotas escolhidas pela geração de colunas
   segundos: 600 # segurança: parar pelo relógio daria um resultado diferente a cada rodada
   threads: 1 # com 4, o HiGHS leva o mesmo tempo neste modelo
   processos: 3 # modelos resolvidos lado a lado; cada um usa perto de 650 MB
@@ -111,7 +111,7 @@ simulacao: # tudo aqui é hipótese
   processos: 6 # réplicas lado a lado
 
 cenarios: # o que a etapa de mesmo nome resolve de novo, sempre com o modelo completo
-  prazos: [2.5, 2.7, 3.1, 3.3, 3.5] # dias, em média; o de hoje e o livre entram sempre
+  prazos: [1.9, 2.1, 2.3, 2.5, 2.7] # dias, em média; o de hoje e o livre entram sempre
   quando_vale_o_hub: # todas as combinações
     paradas_por_rota: [1, 2, 3]
     hub_fixo_semana: [15000, 30000, 60000]
@@ -158,7 +158,7 @@ rapido: # `--rapido`: o caminho inteiro em um minuto, para a CI. Só o que muda;
   historico: { semanas: 12 }
   simulacao: { semanas_de_aquecimento: 2, semanas: 6, semanas_de_saida: 2, replicas: 4 }
   cenarios:
-    prazos: [3.2]
+    prazos: [2.5]
     quando_vale_o_hub: { paradas_por_rota: [1, 3], hub_fixo_semana: [10000] }
     sensibilidade:
       frete_menor: null

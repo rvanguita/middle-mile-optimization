@@ -96,6 +96,7 @@ class ModeloDaMalha:
         yield ("um_hub", loja), 1.0
         for f in familias:
             yield ("passa", origem, f), -float(inst.demanda.at[loja, f])
+            yield ("ligado", origem, f, loja), 1.0
             for cd in self.atrasados(origem, loja, f, frequencia):
                 yield ("atrasa", cd, origem, f, loja), 1.0
 
@@ -146,6 +147,8 @@ class ModeloDaMalha:
                     m.regras[chave] = soma <= limite[chave[0]]
                 case "passa":  # o que entra no hub é o que sai dele, família por família
                     m.regras[chave] = soma == 0
+                case "ligado":  # se a loja pega a família no hub, algum CD que a tem está ligado
+                    m.regras[chave] = soma <= self._ligacoes(m, *chave[1:3])
                 case "expede":
                     m.regras[chave] = soma <= inst.capacidade_cd[chave[1]]
                 case "atrasa":  # se o CD distante manda a família, estas lojas não a pegam ali
@@ -160,6 +163,10 @@ class ModeloDaMalha:
         m.custo = pyo.Expression(expr=pyo.quicksum(custo))
         m.objetivo = pyo.Objective(expr=m.custo + m.preco_do_prazo * m.toneladas_dia)
         return m
+
+    def _ligacoes(self, m: pyo.ConcreteModel, hub: str, familia: str):
+        liga = m.liga_longa if self.inst.familias[familia].longo else m.liga
+        return pyo.quicksum(liga[cd, hub] for cd in self.quem_tem[familia])
 
     def _ate_os_hubs(self, m: pyo.ConcreteModel, termos: dict[Chave, list], custo: list) -> None:
         """As viagens CD → hub: fluxo de cada família, veículos inteiros e frequência mínima."""

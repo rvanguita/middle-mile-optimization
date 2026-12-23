@@ -16,6 +16,8 @@ POR = ["origem", "linha"]
 
 def conferir(inst: Instancia, plano: Plano) -> list[str]:
     """As regras quebradas, por extenso. Lista vazia quer dizer que o plano é viável."""
+    if contradicoes := [*_tabelas(inst, plano)]:
+        return contradicoes  # sem tabelas coerentes, o resto da conta não quer dizer nada
     return [
         *_entregas(inst, plano),
         *_grade(inst, plano),
@@ -27,6 +29,23 @@ def conferir(inst: Instancia, plano: Plano) -> list[str]:
         *_prazo(inst, plano),
         *_custo(inst, plano),
     ]
+
+
+def _tabelas(inst: Instancia, plano: Plano) -> Iterator[str]:
+    """As três tabelas falam das mesmas linhas, e cada carga vai numa linha que passa no destino."""
+    chaves = {
+        nome: set(getattr(plano, nome).set_index(POR).index)
+        for nome in ("viagens", "cargas", "frequencia")
+    }
+    todas = set.union(*chaves.values())
+    for nome, tem in chaves.items():
+        for origem, linha in sorted(todas - tem):
+            yield f"{origem} → {linha}: não está em {nome}"
+    for r in plano.cargas.itertuples():
+        if r.destino not in paradas(r.linha):
+            yield f"{r.destino} tem carga numa linha que não passa lá: {r.linha}"
+        if r.origem in inst.estoque and r.familia not in inst.estoque[r.origem]:
+            yield f"{r.origem} não tem {r.familia}"
 
 
 def _entregas(inst: Instancia, plano: Plano) -> Iterator[str]:
@@ -49,12 +68,6 @@ def _entregas(inst: Instancia, plano: Plano) -> Iterator[str]:
     for r in do_hub.itertuples():
         if inst.km(r.origem, r.destino) > raio:
             yield f"{r.origem} está longe demais de {r.destino}"
-    for r in plano.cargas[~e_hub(plano.cargas["origem"])].itertuples():
-        if r.familia not in inst.estoque[r.origem]:
-            yield f"{r.origem} não tem {r.familia}"
-    for r in plano.cargas.itertuples():
-        if r.destino not in paradas(r.linha):
-            yield f"{r.destino} tem carga numa linha que não passa lá: {r.linha}"
 
 
 def _grade(inst: Instancia, plano: Plano) -> Iterator[str]:

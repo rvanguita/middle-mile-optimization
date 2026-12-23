@@ -244,13 +244,14 @@ class Simulacao:
             if self._fechado(trecho[1]):
                 self._desvia_do_hub(trecho)
             elif not self._fechado(trecho[0]):
-                for veiculo in frota:
+                carregaram = [self.env.event() for _ in frota]
+                for veiculo, carregou in zip(frota, carregaram, strict=True):
                     falta = self.sorteio is not None and (
                         self.sorteio.random() < self.regra["falta_de_veiculo"]
                     )
-                    self.env.process(self._viagem(trecho, veiculo, atraso=1.0 if falta else 0.0))
-                yield self.env.timeout(0)  # os veículos carregam antes de alguém olhar a sobra
-                self._manda_avulsa(trecho)
+                    atraso = 1.0 if falta else 0.0
+                    self.env.process(self._viagem(trecho, veiculo, atraso, carregou=carregou))
+                self.env.process(self._manda_avulsa(trecho, carregaram))
             n += 1
             yield self.env.timeout(saidas[n % len(saidas)][1])
 
@@ -258,8 +259,12 @@ class Simulacao:
         p = self.parada
         return p is not None and p.hub == local and p.inicio <= self.env.now < p.fim
 
-    def _manda_avulsa(self, trecho) -> None:
-        """Se a sobra tem carga parada há tempo demais, manda uma viagem a mais, completada."""
+    def _manda_avulsa(self, trecho: Trecho, carregaram: list[simpy.Event]):
+        """Depois que os veículos do dia carregaram, vê se sobrou carga parada há tempo demais.
+
+        Se sobrou, manda uma viagem a mais e a completa com o resto da fila.
+        """
+        yield self.env.all_of(carregaram)
         fila = self._fila(trecho)
         while parados := [x for x in fila if self._esperou_demais(x)]:
             veiculo = self._menor_que_serve(trecho, parados)
@@ -287,7 +292,7 @@ class Simulacao:
         self.filas[trecho] = sorted(fica, key=lambda x: x.disponivel)
 
     def _menor_que_serve(self, trecho, lotes: list[Lote]) -> Veiculo:
-        """O veículo mais barata que leva tudo; se nenhum leva, o maior."""
+        """O veículo mais barato que leva tudo; se nenhum leva, o maior."""
         peso = sum(x.unidades * self.peso[x.pedido] for x in lotes)
         volume = sum(x.unidades * self.volume[x.pedido] for x in lotes)
         longo = any(self.longo[x.pedido] for x in lotes)
@@ -334,7 +339,17 @@ class Simulacao:
 
     # --- Na estrada e nas docas ----------------------------------------
 
-    def _viagem(self, trecho: Trecho, veiculo: Veiculo, atraso=0.0, carga=None, avulsa=False):
+    def _viagem(
+        self,
+        trecho: Trecho,
+        veiculo: Veiculo,
+        atraso: float = 0.0,
+        carga: list[Lote] | None = None,
+        *,
+        avulsa: bool = False,
+        carregou: simpy.Event | None = None,
+    ):
+        """Uma viagem inteira. Sem `carga`, leva o que couber da fila na hora em que encosta."""
         origem, linha = trecho
         if atraso:
             yield self.env.timeout(atraso)
@@ -342,6 +357,8 @@ class Simulacao:
             yield from self._doca(origem)
         if carga is None:
             carga, self.filas[trecho] = self._carregar(self._fila(trecho), veiculo)
+        if carregou is not None:
+            carregou.succeed()
         if linha.startswith("loja_"):
             com_carga = {self.loja[x.pedido] for x in carga}
             linha = SEPARADOR.join(i for i in paradas(linha) if i in com_carga) or linha
