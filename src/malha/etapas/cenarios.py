@@ -121,6 +121,8 @@ def _grade(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
 
 def _ganho_do_hub(sem_hub: float, m: dict) -> dict:
     """Quanto a melhor malha com hubs economiza, e quanto nenhuma conseguiria passar."""
+    if not m["hubs_abertos"]:  # a busca com hubs achou outra malha sem hub, às vezes melhor
+        sem_hub = min(sem_hub, m["custo"])
     return {
         "custo_sem_hub": sem_hub,
         "custo": m["custo"],
