@@ -1,0 +1,6 @@
+grupo,descricao,limite_t,dispositivo
+direcional,Eixo isolado de dois pneus,6.0,"art. 6º, II"
+simples,Eixo isolado de quatro pneus,10.0,"art. 6º, III"
+direcional_duplo,Dois eixos direcionais de dois pneus cada,12.0,"art. 6º, IV"
+duplo,Dois eixos em tandem,17.0,"art. 6º, V"
+triplo,Três eixos em tandem de semirreboque,25.5,"art. 6º, VII"
