@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from malha.config import Config, carregar
 from malha.dados.demanda import media_semanal
 from malha.dominio import Instancia, montar
+from malha.relatorio.blocos import MARCADOR
 
 RAIZ = Path(__file__).parents[1]
 LOJAS_DA_MINIATURA = [
@@ -17,6 +19,13 @@ LOJAS_DA_MINIATURA = [
     "loja_bauru",
     "loja_presidente_prudente",
 ]
+
+
+@cache
+def prosa(nome: str) -> str:
+    """O que está escrito à mão num texto: sem os blocos gerados e sem as quebras de linha."""
+    texto = MARCADOR.sub("", (RAIZ / nome).read_text(encoding="utf-8"))
+    return " ".join(texto.split())
 
 
 def com_a_demanda_da_regra(cfg: Config) -> Instancia:

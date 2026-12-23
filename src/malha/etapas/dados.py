@@ -7,6 +7,7 @@ from malha.dados.demanda import media_semanal
 from malha.dados.historico import estragar, operar
 from malha.dominio import montar
 from malha.etapas.comum import gravar
+from malha.relatorio import estilo as e
 
 
 def executar(cfg: Config) -> None:
@@ -40,4 +41,5 @@ def executar(cfg: Config) -> None:
             },
         },
     )
-    print(f"{len(certo['pedidos'])} pedidos, {len(certo['viagens'])} viagens, {erros.sum()} erros")
+    contas = {n: e.numero(len(certo[n])) for n in ("pedidos", "viagens")}
+    print(f"{contas['pedidos']} pedidos, {contas['viagens']} viagens, {erros.sum()} erros")

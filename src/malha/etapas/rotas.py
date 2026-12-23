@@ -14,6 +14,7 @@ from malha.etapas.malha import FINAL
 from malha.modelos.rotas import distancia_total, roteirizar
 from malha.paralelo import em_paralelo
 from malha.plano import Plano, linhas, medir
+from malha.relatorio import estilo as e
 
 DEPOIS = ("direta", "hubs", FINAL)
 OTIMO_CMT1 = 524.61  # CVRPLIB, instância CMT1
@@ -31,9 +32,10 @@ def executar(cfg: Config) -> None:
     }
     prova = distancia_total(cfg.referencia / "orlib" / "vrpnc1.txt", ITERACOES)
     gravar(cfg, "rotas", {"cmt1": {"otimo_publicado": OTIMO_CMT1, "achado": prova}, **resumo})
-    print(f"CMT1 {prova:.2f} (ótimo {OTIMO_CMT1})")
+    print(f"CMT1 {e.numero(prova, 2)} (ótimo {e.numero(OTIMO_CMT1, 2)})")
     for nome, r in resumo.items():
-        print(f"{nome}: {r['custo_antes']:,.0f} → {r['custo']:,.0f}, {r['prazo_medio']:.2f} dias")
+        custos = f"{e.reais(r['custo_antes'])} → {e.reais(r['custo'])}"
+        print(f"{nome}: {custos}, {e.dias(r['prazo_medio'], 2)}")
 
 
 def _comparar(inst: Instancia, antes: Plano, depois: Plano, medidas: dict[str, float]) -> dict:

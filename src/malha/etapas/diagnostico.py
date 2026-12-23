@@ -8,6 +8,7 @@ from malha.config import Config
 from malha.dados.consultas import BRUTAS, rodar
 from malha.dominio import montar
 from malha.etapas.comum import gravar, gravar_tabela, ler
+from malha.relatorio import estilo as e
 
 
 def executar(cfg: Config) -> None:
@@ -38,7 +39,8 @@ def executar(cfg: Config) -> None:
         "gargalo": tabelas["gargalos"].iloc[0].to_dict(),
     }
     gravar(cfg, "diagnostico", resumo)
-    print(f"R$ {ano['custo_por_semana']:,.0f} por semana, ocupação {ano['ocupacao']:.0%}")
+    custo, ocupacao = e.reais(ano["custo_por_semana"]), e.porcento(ano["ocupacao"])
+    print(f"{custo} por semana, ocupação {ocupacao}")
 
 
 def _conferir_limpeza(cfg: Config, ocorrencias: pd.DataFrame) -> dict:

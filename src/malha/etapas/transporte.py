@@ -8,6 +8,7 @@ from malha.config import Config
 from malha.etapas.comum import gravar, gravar_tabela, operacao
 from malha.modelos.diretas import cd_de_hoje
 from malha.modelos.transporte import EXEMPLO_PT, OTIMO_PT, da_malha, resolver
+from malha.relatorio import estilo as e
 
 
 def executar(cfg: Config) -> None:
@@ -55,4 +56,5 @@ def executar(cfg: Config) -> None:
             },
         },
     )
-    print(f"frete com a carreta cheia: {melhor.custo / custo_hoje - 1:+.1%} trocando o CD")
+    menos = e.porcento(1 - melhor.custo / custo_hoje, 1)
+    print(f"trocar o CD baixa o frete da carreta cheia em {menos}")

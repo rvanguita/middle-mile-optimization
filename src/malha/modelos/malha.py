@@ -22,7 +22,7 @@ Chave = tuple[str, ...]  # nome da restrição e os índices dela
 
 
 class ModeloDaMalha:
-    """O modelo montado uma vez e resolvido para vários limites de prazo e números de hubs."""
+    """O modelo montado uma vez e resolvido para vários limites de prazo."""
 
     def __init__(
         self,
@@ -124,7 +124,6 @@ class ModeloDaMalha:
         m.escolhe = pyo.Var(range(len(self.padroes)), domain=pyo.Binary)
         m.regras = pyo.Constraint(pyo.Any)
         m.teto_do_prazo = pyo.Param(mutable=True, initialize=1e9)
-        m.preco_do_prazo = pyo.Param(mutable=True, initialize=0.0)
         self.troncos = [(cd, h) for cd in inst.cds for h in self.hubs]
 
         termos: dict[Chave, list] = defaultdict(list)
@@ -161,7 +160,7 @@ class ModeloDaMalha:
                     m.toneladas_dia = pyo.Expression(expr=soma)
                     m.regras[chave] = m.toneladas_dia <= m.teto_do_prazo
         m.custo = pyo.Expression(expr=pyo.quicksum(custo))
-        m.objetivo = pyo.Objective(expr=m.custo + m.preco_do_prazo * m.toneladas_dia)
+        m.objetivo = pyo.Objective(expr=m.custo)
         return m
 
     def _ligacoes(self, m: pyo.ConcreteModel, hub: str, familia: str):
@@ -191,8 +190,6 @@ class ModeloDaMalha:
         )
         m.tronco = pyo.ConstraintList()
         regra = m.tronco.add
-        m.teto_de_hubs = pyo.Param(mutable=True, initialize=float(len(self.hubs)))
-        m.quantos_hubs = pyo.Constraint(expr=pyo.quicksum(m.abre.values()) <= m.teto_de_hubs)
         custos = inst.cfg["custos"]
         custo += [custos["hub_fixo_semana"] * m.abre[h] for h in self.hubs]
         custo += [
@@ -250,24 +247,11 @@ class ModeloDaMalha:
 
     # --- Solução ----------------------------------------
 
-    def preparar(
-        self,
-        *,
-        prazo_medio: float | None = None,
-        preco_do_dia: float = 0.0,
-        maximo_de_hubs: int | None = None,
-        abertos: Iterable[str] = (),
-    ) -> None:
-        """`prazo_medio` limita os dias; `preco_do_dia` cobra R$ por tonelada e dia de prazo.
-
-        `abertos` são hubs já decididos: ficam abertos, valendo a pena ou não.
-        """
+    def preparar(self, *, prazo_medio: float | None = None, abertos: Iterable[str] = ()) -> None:
+        """`prazo_medio` limita os dias. `abertos` são hubs já decididos: abrem de todo jeito."""
         m = self.m
         m.teto_do_prazo.set_value(1e9 if prazo_medio is None else prazo_medio * self.toneladas)
-        m.preco_do_prazo.set_value(preco_do_dia)
         if self.hubs:
-            quantos = len(self.hubs) if maximo_de_hubs is None else maximo_de_hubs
-            m.teto_de_hubs.set_value(float(quantos))
             m.abre.unfix()
             for h in abertos:
                 m.abre[h].fix(1)

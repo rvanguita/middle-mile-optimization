@@ -13,6 +13,7 @@ from malha.modelos.diretas import malha_de_hoje, veiculo_certo
 from malha.modelos.malha import otimizar
 from malha.paralelo import em_paralelo, rodar
 from malha.plano import Plano, linhas, prazos
+from malha.relatorio import estilo as e
 
 FINAL = "completa"
 
@@ -63,8 +64,8 @@ def executar(cfg: Config) -> None:
     )
     for nome, m in medidas.items():
         print(
-            f"{nome:<14} R$ {m['custo']:>11,.0f}  {m['prazo_medio']:.2f} dias  "
-            f"{len(m['hubs_abertos'])} hubs  gap {m.get('gap', 0):.2%}"
+            f"{nome:<14} {e.reais(m['custo']):>14}  {e.dias(m['prazo_medio'], 2)}  "
+            f"{len(m['hubs_abertos'])} hubs  gap {e.porcento(m.get('gap', 0), 2)}"
         )
 
 

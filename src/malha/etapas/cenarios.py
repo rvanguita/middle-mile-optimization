@@ -18,6 +18,7 @@ from malha.modelos.diretas import malha_de_hoje
 from malha.modelos.malha import otimizar
 from malha.paralelo import em_paralelo, rodar
 from malha.plano import Plano, e_hub, medir
+from malha.relatorio import estilo as e
 
 SEM_LIMITE = 99.0  # dias
 SIMULADOS = ("hoje", "direta", "hubs", FINAL)
@@ -95,7 +96,8 @@ def _curva(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
     gravar_tabela(cfg, "curva", curva)
     for r in curva.itertuples():
         print(
-            f"até {r.prazo_maximo:5.2f} dias  R$ {r.custo:>11,.0f}  {r.hubs} hubs  gap {r.gap:.2%}"
+            f"até {e.dias(r.prazo_maximo, 2):<10} {e.reais(r.custo):>14}  {r.hubs} hubs  "
+            f"gap {e.porcento(r.gap, 2)}"
         )
     return curva.to_dict("records")
 
@@ -113,8 +115,9 @@ def _grade(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
     gravar_tabela(cfg, "quando_vale_o_hub", tabela.assign(abertos=tabela["abertos"].str.join(" ")))
     for r in tabela.itertuples():
         print(
-            f"{r.paradas_por_rota} lojas por viagem, hub a R$ {r.hub_fixo_semana:,}: "
-            f"{len(r.abertos)} hubs economizam {r.parte:.1%} (no máximo {r.parte_maxima:.1%})"
+            f"até {r.paradas_por_rota} por viagem, hub a {e.mil(r.hub_fixo_semana)}: "
+            f"{len(r.abertos)} hubs economizam {e.porcento(r.parte, 1)} "
+            f"(no máximo {e.porcento(r.parte_maxima, 1)})"
         )
     return linhas
 
@@ -164,7 +167,8 @@ def _sensibilidade(
     )
     for x in linhas.values():
         print(
-            f"{x['nome']:<36} {x['reducao']:.1%} abaixo de hoje, gap {x['gap']:.2%}, "
+            f"{x['nome']:<36} {e.porcento(x['reducao'], 1)} abaixo de hoje, "
+            f"gap {e.porcento(x['gap'], 2)}, "
             f"{len(x['hub']['abertos'])} hubs"
         )
     return linhas
@@ -197,10 +201,10 @@ def _simular(cfg: Config, inst: Instancia, sem_folga: tuple[Instancia, Plano]) -
         resumo.setdefault(caso, {})[plano] = {m: intervalo(g[m]) for m in MEDIDAS}
         r = resumo[caso][plano]
         print(
-            f"{caso:<16} {plano:<10} R$ {r['custo']['media']:>11,.0f}  "
-            f"{r['prazo_medio']['media']:.2f} dias  OTIF {r['otif']['media']:.1%} "
-            f"({r['otif_na_promessa_de_hoje']['media']:.1%} na de hoje)  "
-            f"{r['avulsas']['media']:.1f} avulsas"
+            f"{caso:<16} {plano:<10} {e.reais(r['custo']['media']):>14}  "
+            f"{e.dias(r['prazo_medio']['media'], 2)}  OTIF {e.porcento(r['otif']['media'], 1)} "
+            f"({e.porcento(r['otif_na_promessa_de_hoje']['media'], 1)} na de hoje)  "
+            f"{e.numero(r['avulsas']['media'], 1)} avulsas"
         )
     normal = periodo.loc["normal"]
     na_parada = tabela[tabela["janela"] == "parada"].set_index("replica")

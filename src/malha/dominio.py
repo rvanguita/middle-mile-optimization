@@ -173,9 +173,6 @@ class Instancia:
         tempo_parado = self.descarga_dias * (1 + len(paradas(linha)))
         return sum(self.km_da_linha(a, linha)) / self.km_por_dia + tempo_parado
 
-    def prazo_direto(self, cd: str, loja: str, frequencia: float) -> float:
-        return espera_dias(frequencia) + self.transito(cd, loja)
-
     def prazo_ate_o_hub(self, cd: str, hub: str) -> float:
         """Do pedido até a carga estar separada no hub."""
         s = self.cfg["servico"]

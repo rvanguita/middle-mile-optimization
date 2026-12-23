@@ -15,6 +15,7 @@ from malha.etapas.malha import FINAL
 from malha.modelos.cargas import FOLGA, Item, cabem, exato, heuristica, limite_inferior
 from malha.paralelo import em_paralelo
 from malha.plano import Plano, e_loja
+from malha.relatorio import estilo as e
 
 POR = ["origem", "linha"]
 
@@ -49,7 +50,7 @@ def executar(cfg: Config) -> None:
             "em_paletes": inteiros,
         },
     )
-    print(f"{len(cargas)} cargas; a heurística gasta {no_total:.1%} a mais que o exato")
+    print(f"{len(cargas)} cargas; a heurística gasta {e.porcento(no_total, 1)} a mais que o exato")
     for nome, r in inteiros.items():
         print(f"{nome}: de {r['linhas']} linhas, {r['cabem_no_dia']} no pior dia", end="")
         print(f" e {r['cabem_na_semana']} na semana cabem em paletes inteiros")
