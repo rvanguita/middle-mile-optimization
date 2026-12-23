@@ -35,3 +35,5 @@ jobs:
       - run: docker compose build malha
       # A versão reduzida, dentro da imagem e sem rede.
       - run: MALHA_UID=$(id -u) MALHA_GID=$(id -g) docker compose run --rm malha tudo --rapido
+      # Ela grava em data/rapido/ e não pode tocar no que está publicado.
+      - run: git diff --exit-code
