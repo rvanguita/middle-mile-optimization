@@ -5,9 +5,12 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
+import highspy
 import pyomo.environ as pyo
 from pyomo.contrib.appsi.base import TerminationCondition
 from pyomo.contrib.appsi.solvers.highs import Highs
+
+_threads_em_uso: int | None = None
 
 
 class SemSolucao(RuntimeError):
@@ -27,6 +30,22 @@ class Resultado:
         return max(0.0, self.custo - self.limite) / max(abs(self.custo), 1e-9)
 
 
+def novo_solver(threads: int = 1, **opcoes) -> Highs:
+    """Um HiGHS pronto para usar. Ele tem um só grupo de threads por processo, refeito se mudar."""
+    global _threads_em_uso
+    if _threads_em_uso not in (None, threads):
+        highspy.Highs.resetGlobalScheduler(True)
+    _threads_em_uso = threads
+    solver = Highs()
+    solver.highs_options = {
+        "threads": threads,
+        "random_seed": 0,
+        "output_flag": False,
+        **opcoes,
+    }
+    return solver
+
+
 def resolver(
     modelo: pyo.ConcreteModel,
     *,
@@ -36,17 +55,10 @@ def resolver(
     partida: bool = False,
 ) -> Resultado:
     """Resolve e deixa a solução nas variáveis. `partida` usa os valores que já estão nelas."""
-    solver = Highs()
+    solver = novo_solver(threads, mip_rel_gap=gap, mip_abs_gap=1e-6)
     solver.config.load_solution = False
     solver.config.warmstart = partida
     solver.config.time_limit = segundos
-    solver.highs_options = {
-        "threads": threads,
-        "mip_rel_gap": gap,
-        "mip_abs_gap": 1e-6,
-        "random_seed": 0,
-        "output_flag": False,
-    }
     inicio = time.perf_counter()
     r = solver.solve(modelo)
     if r.best_feasible_objective is None:

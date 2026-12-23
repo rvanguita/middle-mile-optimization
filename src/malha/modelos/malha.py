@@ -83,6 +83,10 @@ class ModeloDaMalha:
         m.escolhe = pyo.Var(J, domain=pyo.Binary)
         m.abre = pyo.Var(self.hubs, domain=pyo.Binary)
         m.liga = pyo.Var(troncos, domain=pyo.Binary)  # o CD manda carga para o hub
+        m.liga_longa = pyo.Var(  # e, dela, barras longas
+            [(cd, h) for cd, h in troncos if any(inst.familias[f].longo for f in inst.estoque[cd])],
+            domain=pyo.Binary,
+        )
         m.fluxo = pyo.Var(com_familia, domain=pyo.NonNegativeReals)  # t por semana
         m.viagens = pyo.Var(
             [(cd, h, v) for cd, h in troncos for v in inst.veiculos], domain=pyo.NonNegativeIntegers
@@ -134,12 +138,16 @@ class ModeloDaMalha:
                 limites["capacidade_hub_t"], inst.capacidade_cd[cd], demanda[list(familias)].sum()
             )
             regra(m.liga[cd, h] <= m.abre[h])
-            regra(sum(m.fluxo[cd, h, f] for f in familias) <= maximo * m.liga[cd, h])
-            regra(sum(viaja.values()) >= servico["frequencia_transferencia"] * m.liga[cd, h])
-            grupos = [(familias, list(inst.veiculos.values()))]
+            grupos = [(m.liga[cd, h], familias, list(inst.veiculos.values()))]
             if longas := [f for f in familias if inst.familias[f].longo]:
-                grupos.append((longas, [v for v in inst.veiculos.values() if v.longo]))
-            for quais, frota in grupos:
+                # A barra longa só viaja em veículo longo, então a frequência dela é a deles.
+                regra(m.liga_longa[cd, h] <= m.liga[cd, h])
+                grupos.append(
+                    (m.liga_longa[cd, h], longas, [v for v in inst.veiculos.values() if v.longo])
+                )
+            for liga, quais, frota in grupos:
+                regra(sum(m.fluxo[cd, h, f] for f in quais) <= maximo * liga)
+                regra(sum(viaja[v.id] for v in frota) >= servico["frequencia_transferencia"] * liga)
                 peso = sum(m.fluxo[cd, h, f] for f in quais)
                 volume = sum(inst.familias[f].m3_por_t * m.fluxo[cd, h, f] for f in quais)
                 regra(peso <= uso * sum(v.carga_t * viaja[v.id] for v in frota))

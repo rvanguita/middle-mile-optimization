@@ -201,7 +201,8 @@ em que $t_p = \sum_{k \in K_p} d_{i_p k}$.
 4. Capacidade do hub e do CD: $\sum_{o,k} x_{ohk} \le Q_h \, y_h$ e
    $\sum_{p:\, o_p = o} t_p \, z_p + \sum_{h,k} x_{ohk} \le Q_o$.
 5. Ligação CD → hub: $\sum_k x_{ohk} \le M_{oh} \, a_{oh}$, $a_{oh} \le y_h$ e
-   $\sum_v n_{ohv} \ge 3 \, a_{oh}$.
+   $\sum_v n_{ohv} \ge 3 \, a_{oh}$. As famílias longas têm a mesma regra, contando só os veículos
+   longos, para que a frequência delas também seja de 3 por semana.
 6. Peso e volume das viagens CD → hub: $\sum_k x_{ohk} \le \eta \sum_v q_v \, n_{ohv}$ e
    $\sum_k \rho_k \, x_{ohk} \le \eta \sum_v u_v \, n_{ohv}$. As duas valem também só para as famílias
    longas e os veículos longos.
@@ -246,7 +247,7 @@ volume, barras longas e número de paradas.
 
 - Cada loja pede cada família uma vez por dia, em hora sorteada e em paletes inteiros.
 - As saídas seguem a grade do plano; a carga entra por ordem de chegada e o que não cabe espera a próxima.
-- Carga que perdeu duas saídas seguidas vai em viagem avulsa, mais cara.
+- Carga que sobrou e já esperou mais de 3,5 dias, o intervalo de hoje, vai em viagem avulsa, mais cara.
 - Variam: a demanda da semana, o tamanho do pedido e o tempo de viagem. Há também veículo que falta, fila
   nas docas do hub e, num cenário, um hub parado por uma semana.
 - As malhas são comparadas com os mesmos pedidos (números aleatórios comuns) e intervalo de 95%.

@@ -75,6 +75,7 @@ servico:
 limites:
   raio_do_hub_km: 700 # um hub só atende loja até esta distância
   capacidade_hub_t: 1200 # hipótese: por semana
+  paradas_por_rota: 3 # hipótese: mais que isso atrasa demais a última loja
   veiculos_por_entrega: 4 # hipótese: o máximo que uma loja recebe de uma origem no mesmo dia
   dias_por_semana: 6 # em que um veículo roda
   frota: { rodotrem: 12 } # hipótese: veículos disponíveis; o que não aparece não tem limite
@@ -87,9 +88,10 @@ malha_atual: # hipótese: tudo sai direto do CD, e cada estado compra cada famí
     pisos: { BA: simoes_filho, outros: joinville }
 
 solver:
-  threads: 4
   gap: 0.01 # para quando a solução está comprovadamente a 1% do ótimo
-  segundos: 120 # e, se não chegar lá, neste tempo; o resultado registra o que faltou
+  segundos: 600 # segurança: parar pelo relógio daria um resultado diferente a cada rodada
+  threads: 1 # com 4, o HiGHS leva o mesmo tempo neste modelo
+  processos: 4 # modelos resolvidos lado a lado; cada um usa perto de 650 MB
 
 # --- O dia a dia: gera o histórico e testa os planos ----------------------------------------------
 simulacao: # tudo aqui é hipótese
@@ -97,8 +99,8 @@ simulacao: # tudo aqui é hipótese
   variacao_do_pedido: 0.30 # e do tamanho de cada pedido diário
   variacao_da_viagem: 0.15 # e do tempo de estrada
   falta_de_veiculo: 0.03 # chance de o veículo não vir; a viagem sai um dia depois
-  docas_por_hub: 4
-  saidas_perdidas: 2 # carga que ficou de fora de tantas saídas seguidas vai em viagem avulsa
+  docas_por_hub: 2 # o hub funciona o dia todo
+  espera_maxima_dias: 3.5 # o intervalo de hoje; carga que sobra e passa disso vai em viagem avulsa
   agio_avulsa: 0.20 # quanto a viagem avulsa custa a mais
   folga_da_promessa_dias: 1 # prazo prometido = o pior prazo planejado mais esta folga
   semanas_de_aquecimento: 3
