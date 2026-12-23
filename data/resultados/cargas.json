@@ -1,0 +1,29 @@
+{
+  "semana": 41,
+  "casos": 184,
+  "frete_exato": 2542296.993374,
+  "frete_heuristica": 2641804.419463,
+  "limite_inferior": 2090525.03641,
+  "heuristica_acima": 0.039141,
+  "heuristica_pior_caso": 0.435137,
+  "heuristica_igual": 131,
+  "veiculos_exato": 292,
+  "veiculos_heuristica": 300,
+  "em_paletes": {
+    "direta": {
+      "linhas": 182,
+      "cabem_no_dia": 182,
+      "cabem_na_semana": 182
+    },
+    "hubs": {
+      "linhas": 145,
+      "cabem_no_dia": 145,
+      "cabem_na_semana": 145
+    },
+    "completa": {
+      "linhas": 99,
+      "cabem_no_dia": 92,
+      "cabem_na_semana": 99
+    }
+  }
+}

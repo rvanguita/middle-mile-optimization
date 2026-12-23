@@ -1,0 +1,12 @@
+{
+  "nome": "direta",
+  "hubs": [],
+  "solucao": {
+    "objetivo": 3450708.275912,
+    "limite": 3450057.09204,
+    "gap": 0.000189,
+    "parou_no_tempo": false,
+    "custo": 3450708.275912,
+    "prazo_medio": 2.849117
+  }
+}

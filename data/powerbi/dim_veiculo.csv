@@ -1,0 +1,7 @@
+veiculo,nome,eixos,carga_t,volume_m3
+truck,Truck,3,14.0000,45.0000
+bitruck,Bitruck,4,18.5000,52.0000
+carreta_5,Carreta de 5 eixos,5,26.0000,100.0000
+carreta_6,Carreta de 6 eixos,6,32.0000,105.0000
+bitrem,Bitrem de 7 eixos,7,38.0000,110.0000
+rodotrem,Rodotrem de 9 eixos,9,49.0000,150.0000

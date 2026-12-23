@@ -1,0 +1,79 @@
+local,nome,papel,uf,latitude,longitude
+cd_cajamar,CD Cajamar,CD,SP,-23.3550,-46.8781
+cd_contagem,CD Contagem,CD,MG,-19.9321,-44.0539
+cd_joinville,CD Joinville,CD,SC,-26.3045,-48.8487
+cd_simoes_filho,CD Simões Filho,CD,BA,-12.7866,-38.4029
+hub_ribeirao_preto,Hub Ribeirão Preto,Hub candidato,SP,-21.1699,-47.8099
+hub_bauru,Hub Bauru,Hub candidato,SP,-22.3246,-49.0871
+hub_uberlandia,Hub Uberlândia,Hub candidato,MG,-18.9141,-48.2749
+hub_goiania,Hub Goiânia,Hub candidato,GO,-16.6864,-49.2643
+hub_londrina,Hub Londrina,Hub candidato,PR,-23.3040,-51.1691
+hub_canoas,Hub Canoas,Hub candidato,RS,-29.9128,-51.1857
+hub_campo_grande,Hub Campo Grande,Hub candidato,MS,-20.4486,-54.6295
+hub_serra,Hub Serra,Hub candidato,ES,-20.1210,-40.3074
+hub_duque_de_caxias,Hub Duque de Caxias,Hub candidato,RJ,-22.7858,-43.3049
+hub_feira_de_santana,Hub Feira de Santana,Hub candidato,BA,-12.2664,-38.9663
+hub_montes_claros,Hub Montes Claros,Hub candidato,MG,-16.7282,-43.8578
+hub_chapeco,Hub Chapecó,Hub candidato,SC,-27.1004,-52.6152
+hub_vitoria_da_conquista,Hub Vitória da Conquista,Hub candidato,BA,-14.8615,-40.8442
+hub_passo_fundo,Hub Passo Fundo,Hub candidato,RS,-28.2576,-52.4091
+loja_sao_paulo,São Paulo,Loja,SP,-23.5329,-46.6395
+loja_rio_de_janeiro,Rio de Janeiro,Loja,RJ,-22.9129,-43.2003
+loja_brasilia,Brasília,Loja,DF,-15.7795,-47.9297
+loja_salvador,Salvador,Loja,BA,-12.9718,-38.5011
+loja_belo_horizonte,Belo Horizonte,Loja,MG,-19.9102,-43.9266
+loja_curitiba,Curitiba,Loja,PR,-25.4195,-49.2646
+loja_goiania,Goiânia,Loja,GO,-16.6864,-49.2643
+loja_porto_alegre,Porto Alegre,Loja,RS,-30.0318,-51.2065
+loja_campinas,Campinas,Loja,SP,-22.9053,-47.0659
+loja_campo_grande,Campo Grande,Loja,MS,-20.4486,-54.6295
+loja_uberlandia,Uberlândia,Loja,MG,-18.9141,-48.2749
+loja_sorocaba,Sorocaba,Loja,SP,-23.4969,-47.4451
+loja_ribeirao_preto,Ribeirão Preto,Loja,SP,-21.1699,-47.8099
+loja_sao_jose_dos_campos,São José dos Campos,Loja,SP,-23.1896,-45.8841
+loja_feira_de_santana,Feira de Santana,Loja,BA,-12.2664,-38.9663
+loja_florianopolis,Florianópolis,Loja,SC,-27.5945,-48.5477
+loja_serra,Serra,Loja,ES,-20.1210,-40.3074
+loja_londrina,Londrina,Loja,PR,-23.3040,-51.1691
+loja_juiz_de_fora,Juiz de Fora,Loja,MG,-21.7595,-43.3398
+loja_campos_dos_goytacazes,Campos dos Goytacazes,Loja,RJ,-21.7622,-41.3181
+loja_sao_jose_do_rio_preto,São José do Rio Preto,Loja,SP,-20.8113,-49.3758
+loja_caxias_do_sul,Caxias do Sul,Loja,RS,-29.1629,-51.1792
+loja_mogi_das_cruzes,Mogi das Cruzes,Loja,SP,-23.5208,-46.1854
+loja_piracicaba,Piracicaba,Loja,SP,-22.7338,-47.6476
+loja_montes_claros,Montes Claros,Loja,MG,-16.7282,-43.8578
+loja_maringa,Maringá,Loja,PR,-23.4205,-51.9333
+loja_santos,Santos,Loja,SP,-23.9535,-46.3350
+loja_anapolis,Anápolis,Loja,GO,-16.3281,-48.9530
+loja_vitoria_da_conquista,Vitória da Conquista,Loja,BA,-14.8615,-40.8442
+loja_bauru,Bauru,Loja,SP,-22.3246,-49.0871
+loja_blumenau,Blumenau,Loja,SC,-26.9155,-49.0709
+loja_ponta_grossa,Ponta Grossa,Loja,PR,-25.0916,-50.1668
+loja_cascavel,Cascavel,Loja,PR,-24.9573,-53.4590
+loja_franca,Franca,Loja,SP,-20.5352,-47.4039
+loja_uberaba,Uberaba,Loja,MG,-19.7472,-47.9381
+loja_pelotas,Pelotas,Loja,RS,-31.7649,-52.3371
+loja_foz_do_iguacu,Foz do Iguaçu,Loja,PR,-25.5427,-54.5827
+loja_petropolis,Petrópolis,Loja,RJ,-22.5200,-43.1926
+loja_chapeco,Chapecó,Loja,SC,-27.1004,-52.6152
+loja_santa_maria,Santa Maria,Loja,RS,-29.6868,-53.8149
+loja_volta_redonda,Volta Redonda,Loja,RJ,-22.5202,-44.0996
+loja_sao_carlos,São Carlos,Loja,SP,-22.0174,-47.8860
+loja_dourados,Dourados,Loja,MS,-22.2231,-54.8120
+loja_governador_valadares,Governador Valadares,Loja,MG,-18.8545,-41.9555
+loja_macae,Macaé,Loja,RJ,-22.3768,-41.7848
+loja_juazeiro,Juazeiro,Loja,BA,-9.4162,-40.5033
+loja_marilia,Marília,Loja,SP,-22.2171,-49.9501
+loja_rio_verde,Rio Verde,Loja,GO,-17.7923,-50.9192
+loja_divinopolis,Divinópolis,Loja,MG,-20.1446,-44.8912
+loja_sete_lagoas,Sete Lagoas,Loja,MG,-19.4569,-44.2413
+loja_cabo_frio,Cabo Frio,Loja,RJ,-22.8894,-42.0286
+loja_presidente_prudente,Presidente Prudente,Loja,SP,-22.1207,-51.3925
+loja_ipatinga,Ipatinga,Loja,MG,-19.4703,-42.5476
+loja_criciuma,Criciúma,Loja,SC,-28.6723,-49.3729
+loja_luziania,Luziânia,Loja,GO,-16.2530,-47.9500
+loja_passo_fundo,Passo Fundo,Loja,RS,-28.2576,-52.4091
+loja_aracatuba,Araçatuba,Loja,SP,-21.2076,-50.4401
+loja_nova_friburgo,Nova Friburgo,Loja,RJ,-22.2932,-42.5377
+loja_jaragua_do_sul,Jaraguá do Sul,Loja,SC,-26.4851,-49.0713
+loja_cachoeiro_de_itapemirim,Cachoeiro de Itapemirim,Loja,ES,-20.8462,-41.1198

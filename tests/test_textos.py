@@ -48,10 +48,10 @@ A_MAO = {
 NAO_E_MEDIDA = re.compile(
     r"^#.*$"  # título
     r"|^ {0,3}\d+\. "  # item de lista numerada
-    r"|(?:exercício|Exercício|seção|seções|Parte) \d+(?: e \d+)?"
+    r"|(?:exercício|Exercício|seção|seções|Parte|item) \d+(?: e \d+)?"
     r"|\[\d+\. |CMT1"
-    r"|\]\([^)]*\)|`[^`]*`|\$\$.*?\$\$|\$[^$\n]*\$",  # links, código e fórmulas
-    re.MULTILINE | re.DOTALL,
+    r"|\]\([^)]*\)|`[^`]*`",  # links, código e fórmulas
+    re.MULTILINE,
 )
 
 
@@ -60,7 +60,7 @@ def test_numero_escrito_a_mao_tem_origem(nome):
     texto = re.sub(r"```.*?```", "", (RAIZ / nome).read_text(encoding="utf-8"), flags=re.DOTALL)
     texto = NAO_E_MEDIDA.sub("", MARCADOR.sub("", texto))
     for numero in A_MAO:
-        texto = texto.replace(numero, "")
+        texto = re.sub(r"\s+".join(map(re.escape, numero.split())), "", texto)
     assert re.findall(r".{0,40}\d.{0,20}", texto) == []
 
 

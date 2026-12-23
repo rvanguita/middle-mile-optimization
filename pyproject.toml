@@ -1,8 +1,7 @@
 [project]
 name = "middle-mile-optimization"
-version = "0.1.0"
+version = "1.0.0"
 description = "Malha de transporte de produtos pesados: hubs, fluxos, frota e prazo decididos juntos (MILP)"
-readme = "README.md"
 requires-python = ">=3.13,<3.14"
 license = "MIT"
 dependencies = [

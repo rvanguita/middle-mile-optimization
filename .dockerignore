@@ -2,7 +2,6 @@
 *
 !.streamlit
 !pyproject.toml
-!README.md
 !sql
 !src
 !uv.lock

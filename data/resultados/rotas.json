@@ -1,0 +1,39 @@
+{
+  "cmt1": {
+    "otimo_publicado": 524.61,
+    "achado": 524.611147
+  },
+  "direta": {
+    "custo_antes": 3450708.275912,
+    "prazo_antes": 2.849117,
+    "custo": 2511566.106071,
+    "prazo_medio": 2.974123,
+    "reducao": 0.272159,
+    "linhas": 114,
+    "linhas_com_mais_de_uma": 49,
+    "lojas_em_rota": 117,
+    "maior_atraso_dias": 1.243333
+  },
+  "hubs": {
+    "custo_antes": 2944368.597691,
+    "prazo_antes": 2.88493,
+    "custo": 2673761.504271,
+    "prazo_medio": 2.971184,
+    "reducao": 0.091907,
+    "linhas": 118,
+    "linhas_com_mais_de_uma": 31,
+    "lojas_em_rota": 71,
+    "maior_atraso_dias": 1.4595
+  },
+  "completa": {
+    "custo_antes": 2361793.438415,
+    "prazo_antes": 2.846948,
+    "custo": 2361786.926852,
+    "prazo_medio": 2.849475,
+    "reducao": 3e-06,
+    "linhas": 99,
+    "linhas_com_mais_de_uma": 60,
+    "lojas_em_rota": 147,
+    "maior_atraso_dias": 1.676
+  }
+}

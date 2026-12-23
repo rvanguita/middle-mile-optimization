@@ -1,0 +1,31 @@
+{
+  "lojas": 60,
+  "cds": 4,
+  "hubs_candidatos": 14,
+  "municipios": 66,
+  "estados": 11,
+  "semanas": 52,
+  "pedidos": 102246,
+  "viagens": 22464,
+  "remessas": 104974,
+  "demanda_da_regra_t": {
+    "tintas": 1305.976581,
+    "pisos": 2173.715438,
+    "aco": 668.490734,
+    "loucas": 428.846035,
+    "branca": 822.971211
+  },
+  "erros_inseridos": {
+    "datas_trocadas": 67,
+    "frete_zerado": 67,
+    "loja_pelo_nome": 511,
+    "peso_em_quilos": 315,
+    "remessa_duplicada": 525,
+    "remessa_sem_viagem": 105,
+    "volume_ausente": 1050
+  },
+  "certo": {
+    "toneladas": 278410.75,
+    "frete_rs": 210376354.79
+  }
+}

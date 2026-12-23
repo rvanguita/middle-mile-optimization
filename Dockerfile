@@ -15,7 +15,6 @@ WORKDIR /projeto
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 
-COPY README.md ./
 COPY .streamlit ./.streamlit
 COPY sql ./sql
 COPY src ./src

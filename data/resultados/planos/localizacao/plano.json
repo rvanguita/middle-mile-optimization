@@ -1,0 +1,22 @@
+{
+  "nome": "localizacao",
+  "hubs": [
+    "hub_ribeirao_preto",
+    "hub_londrina",
+    "hub_duque_de_caxias",
+    "hub_feira_de_santana",
+    "hub_passo_fundo"
+  ],
+  "solucao": {
+    "objetivo": 2587163.279394,
+    "limite": 2561509.990301,
+    "gap": 0.009916,
+    "parou_no_tempo": false,
+    "custo": 2587163.279394,
+    "prazo_medio": 2.886322,
+    "rotas_criadas": 3458,
+    "rodadas": 18,
+    "custo_sem_hub": 2365662.613348,
+    "limite_sem_hub": 2346973.237246
+  }
+}

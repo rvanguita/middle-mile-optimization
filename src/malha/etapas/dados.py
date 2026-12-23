@@ -42,4 +42,5 @@ def executar(cfg: Config) -> None:
         },
     )
     contas = {n: e.numero(len(certo[n])) for n in ("pedidos", "viagens")}
-    print(f"{contas['pedidos']} pedidos, {contas['viagens']} viagens, {erros.sum()} erros")
+    contas["erros"] = e.numero(erros.sum())
+    print(", ".join(f"{n} {nome}" for nome, n in contas.items()))

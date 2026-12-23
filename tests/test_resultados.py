@@ -237,18 +237,24 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         )
         < 0.015
     ),
-    "quanto menor a carga de cada loja, mais vazia anda a malha de hoje": lambda r: (
+    "Quanto menor a carga de cada loja, mais vazia anda a malha de hoje": lambda r: (
         _casos(r)["reducao"]["demanda_metade"] > _casos(r)["reducao"]["base"] + 0.05
         and _casos(r)["reducao"]["demanda_maior"] < _casos(r)["reducao"]["base"]
+    ),
+    "quanto menor o veículo que entra na loja, menos se ganha": lambda r: (
+        _casos(r)["reducao"]["sem_carreta"] + 0.03
+        < _casos(r)["reducao"]["carreta_menor"]
+        < _casos(r)["reducao"]["base"] - 0.03
     ),
     "Se as lojas recebem carreta e podem dividir viagem, o hub não se paga": lambda r: (
         r.ganho_do_hub(3)["parte"] < 0.005
     ),
-    "A decisão de não abrir hub só muda numa linha: a da loja que não recebe carreta": lambda r: (
+    "Só uma linha muda a decisão: a da loja que não recebe carreta": lambda r: (
         _casos(r)["hub_parte"]["sem_carreta"] > 0.03
     ),
-    "Nas outras, o que ele economizaria é quase nada": lambda r: (
-        _casos(r).drop(index="sem_carreta")["hub_parte"].max() < 0.01
+    "Nas outras, o ganho dele é quase nada, mesmo onde o modelo abre um": lambda r: (
+        _casos(r).drop(index="sem_carreta")["hub_parte"].max() < 0.005
+        and _casos(r).drop(index="sem_carreta")["hub_abertos"].notna().any()
     ),
     "Cerca de metade das lojas espera mais": lambda r: (
         0.4 <= r.json("malha")["lojas"]["mais_lentas"] / r.json("dados")["lojas"] <= 0.6

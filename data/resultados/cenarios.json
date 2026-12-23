@@ -1,0 +1,1131 @@
+{
+  "curva": [
+    {
+      "prazo_maximo": 1.9,
+      "plano": "prazo_1.9",
+      "custo": 3981127.025492,
+      "prazo_medio": 1.899994,
+      "hubs": 0,
+      "limite": 3949935.133873,
+      "gap": 0.007835
+    },
+    {
+      "prazo_maximo": 2.1,
+      "plano": "prazo_2.1",
+      "custo": 3097590.608918,
+      "prazo_medio": 2.099851,
+      "hubs": 0,
+      "limite": 3061507.331009,
+      "gap": 0.011649
+    },
+    {
+      "prazo_maximo": 2.3,
+      "plano": "prazo_2.3",
+      "custo": 2675963.65923,
+      "prazo_medio": 2.299991,
+      "hubs": 0,
+      "limite": 2651528.568362,
+      "gap": 0.009131
+    },
+    {
+      "prazo_maximo": 2.5,
+      "plano": "prazo_2.5",
+      "custo": 2445120.75347,
+      "prazo_medio": 2.499931,
+      "hubs": 0,
+      "limite": 2436002.152222,
+      "gap": 0.003729
+    },
+    {
+      "prazo_maximo": 2.7,
+      "plano": "prazo_2.7",
+      "custo": 2374070.724699,
+      "prazo_medio": 2.699694,
+      "hubs": 0,
+      "limite": 2358533.87776,
+      "gap": 0.006544
+    },
+    {
+      "prazo_maximo": 2.886322,
+      "plano": "completa",
+      "custo": 2361793.438415,
+      "prazo_medio": 2.846948,
+      "hubs": 0,
+      "limite": 2341042.019329,
+      "gap": 0.008786
+    },
+    {
+      "prazo_maximo": 99.0,
+      "plano": "livre",
+      "custo": 2361687.609273,
+      "prazo_medio": 2.856798,
+      "hubs": 0,
+      "limite": 2338913.167643,
+      "gap": 0.009643
+    }
+  ],
+  "quando_vale_o_hub": [
+    {
+      "paradas_por_rota": 1,
+      "hub_fixo_semana": 15000,
+      "custo_sem_hub": 3450708.275912,
+      "custo": 2729854.847007,
+      "limite": 2716597.522669,
+      "economia": 720853.428905,
+      "parte": 0.2089,
+      "parte_maxima": 0.212742,
+      "abertos": [
+        "hub_ribeirao_preto",
+        "hub_uberlandia",
+        "hub_londrina",
+        "hub_duque_de_caxias",
+        "hub_feira_de_santana",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 1,
+      "hub_fixo_semana": 30000,
+      "custo_sem_hub": 3450708.275912,
+      "custo": 2807676.991017,
+      "limite": 2792924.859613,
+      "economia": 643031.284895,
+      "parte": 0.186348,
+      "parte_maxima": 0.190623,
+      "abertos": [
+        "hub_ribeirao_preto",
+        "hub_londrina",
+        "hub_duque_de_caxias",
+        "hub_feira_de_santana",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 1,
+      "hub_fixo_semana": 60000,
+      "custo_sem_hub": 3450708.275912,
+      "custo": 2944368.597691,
+      "limite": 2932856.428432,
+      "economia": 506339.678221,
+      "parte": 0.146735,
+      "parte_maxima": 0.150071,
+      "abertos": [
+        "hub_ribeirao_preto",
+        "hub_londrina",
+        "hub_feira_de_santana",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 2,
+      "hub_fixo_semana": 15000,
+      "custo_sem_hub": 2552795.792299,
+      "custo": 2397936.049799,
+      "limite": 2366122.488988,
+      "economia": 154859.7425,
+      "parte": 0.060663,
+      "parte_maxima": 0.073125,
+      "abertos": [
+        "hub_ribeirao_preto",
+        "hub_londrina",
+        "hub_feira_de_santana",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 2,
+      "hub_fixo_semana": 30000,
+      "custo_sem_hub": 2552795.792299,
+      "custo": 2453255.185043,
+      "limite": 2414765.609148,
+      "economia": 99540.607256,
+      "parte": 0.038993,
+      "parte_maxima": 0.05407,
+      "abertos": [
+        "hub_londrina",
+        "hub_feira_de_santana",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 2,
+      "hub_fixo_semana": 60000,
+      "custo_sem_hub": 2552795.792299,
+      "custo": 2520057.083859,
+      "limite": 2481333.08659,
+      "economia": 32738.70844,
+      "parte": 0.012825,
+      "parte_maxima": 0.027994,
+      "abertos": [
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 3,
+      "hub_fixo_semana": 15000,
+      "custo_sem_hub": 2365662.613348,
+      "custo": 2323137.31504,
+      "limite": 2300694.965242,
+      "economia": 42525.298308,
+      "parte": 0.017976,
+      "parte_maxima": 0.027463,
+      "abertos": [
+        "hub_londrina",
+        "hub_passo_fundo"
+      ]
+    },
+    {
+      "paradas_por_rota": 3,
+      "hub_fixo_semana": 30000,
+      "custo_sem_hub": 2365662.613348,
+      "custo": 2344621.561295,
+      "limite": 2320571.723028,
+      "economia": 21041.052053,
+      "parte": 0.008894,
+      "parte_maxima": 0.019061,
+      "abertos": [
+        "hub_londrina"
+      ]
+    },
+    {
+      "paradas_por_rota": 3,
+      "hub_fixo_semana": 60000,
+      "custo_sem_hub": 2361793.438415,
+      "custo": 2361793.438415,
+      "limite": 2341042.019329,
+      "economia": 0.0,
+      "parte": 0.0,
+      "parte_maxima": 0.008786,
+      "abertos": []
+    }
+  ],
+  "sensibilidade": {
+    "base": {
+      "nome": "Como está",
+      "hoje": 3996632.062969,
+      "hoje_cabe": true,
+      "reducao": 0.409054,
+      "gap": 0.008786,
+      "hub": {
+        "custo_sem_hub": 2361793.438415,
+        "custo": 2361793.438415,
+        "limite": 2341042.019329,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.008786,
+        "abertos": []
+      }
+    },
+    "frete_menor": {
+      "nome": "Frete 20% menor",
+      "hoje": 3197305.650375,
+      "hoje_cabe": true,
+      "reducao": 0.409332,
+      "gap": 0.006111,
+      "hub": {
+        "custo_sem_hub": 1888545.794297,
+        "custo": 1888545.794297,
+        "limite": 1877005.094896,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.006111,
+        "abertos": []
+      }
+    },
+    "frete_maior": {
+      "nome": "Frete 20% maior",
+      "hoje": 4795958.475563,
+      "hoje_cabe": true,
+      "reducao": 0.409146,
+      "gap": 0.011562,
+      "hub": {
+        "custo_sem_hub": 2840099.70671,
+        "custo": 2833713.136125,
+        "limite": 2800949.366063,
+        "economia": 6386.570586,
+        "parte": 0.002249,
+        "parte_maxima": 0.013785,
+        "abertos": [
+          "hub_londrina"
+        ]
+      }
+    },
+    "demanda_metade": {
+      "nome": "Metade da demanda",
+      "hoje": 3640683.049515,
+      "hoje_cabe": true,
+      "reducao": 0.535821,
+      "gap": 0.016646,
+      "hub": {
+        "custo_sem_hub": 1689930.135641,
+        "custo": 1689930.135641,
+        "limite": 1661799.992606,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.016646,
+        "abertos": []
+      }
+    },
+    "demanda_maior": {
+      "nome": "Demanda 10% maior",
+      "hoje": 4189228.553964,
+      "hoje_cabe": false,
+      "reducao": 0.386093,
+      "gap": 0.008007,
+      "hub": {
+        "custo_sem_hub": 2571795.660618,
+        "custo": 2571795.660618,
+        "limite": 2551203.883268,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.008007,
+        "abertos": []
+      }
+    },
+    "volta_carregada": {
+      "nome": "4 em 10 viagens voltam vazias",
+      "hoje": 3373133.748748,
+      "hoje_cabe": true,
+      "reducao": 0.401339,
+      "gap": 0.008005,
+      "hub": {
+        "custo_sem_hub": 2019362.610555,
+        "custo": 2019362.610555,
+        "limite": 2003198.514213,
+        "economia": -0.0,
+        "parte": -0.0,
+        "parte_maxima": 0.008005,
+        "abertos": []
+      }
+    },
+    "volta_vazia": {
+      "nome": "Todas as viagens voltam vazias",
+      "hoje": 4620130.37719,
+      "hoje_cabe": true,
+      "reducao": 0.415208,
+      "gap": 0.010716,
+      "hub": {
+        "custo_sem_hub": 2701816.193734,
+        "custo": 2701816.193734,
+        "limite": 2672862.1915,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.010716,
+        "abertos": []
+      }
+    },
+    "contagem_maior": {
+      "nome": "CD Contagem 20% maior",
+      "hoje": 3996632.062969,
+      "hoje_cabe": true,
+      "reducao": 0.408822,
+      "gap": 0.009175,
+      "hub": {
+        "custo_sem_hub": 2362720.140572,
+        "custo": 2362720.140572,
+        "limite": 2341042.014156,
+        "economia": -0.0,
+        "parte": -0.0,
+        "parte_maxima": 0.009175,
+        "abertos": []
+      }
+    },
+    "parada_cara": {
+      "nome": "Parada a mais paga o dobro",
+      "hoje": 3996632.062969,
+      "hoje_cabe": true,
+      "reducao": 0.393008,
+      "gap": 0.010611,
+      "hub": {
+        "custo_sem_hub": 2425924.374744,
+        "custo": 2425924.374744,
+        "limite": 2400182.490645,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.010611,
+        "abertos": []
+      }
+    },
+    "carreta_menor": {
+      "nome": "Só carreta de 5 eixos na loja",
+      "hoje": 3996632.062969,
+      "hoje_cabe": true,
+      "reducao": 0.375285,
+      "gap": 0.010602,
+      "hub": {
+        "custo_sem_hub": 2496757.101573,
+        "custo": 2496757.101573,
+        "limite": 2470287.127417,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.010602,
+        "abertos": []
+      }
+    },
+    "sem_carreta": {
+      "nome": "Carreta não entra na loja",
+      "hoje": 4214644.97991,
+      "hoje_cabe": false,
+      "reducao": 0.313357,
+      "gap": 0.006556,
+      "hub": {
+        "custo_sem_hub": 3047248.521468,
+        "custo": 2893956.110006,
+        "limite": 2874984.173585,
+        "economia": 153292.411462,
+        "parte": 0.050305,
+        "parte_maxima": 0.056531,
+        "abertos": [
+          "hub_uberlandia",
+          "hub_duque_de_caxias",
+          "hub_feira_de_santana"
+        ]
+      }
+    },
+    "sem_folga": {
+      "nome": "Veículos cheios até o limite",
+      "hoje": 3837419.122467,
+      "hoje_cabe": true,
+      "reducao": 0.428031,
+      "gap": 0.007737,
+      "hub": {
+        "custo_sem_hub": 2194883.073336,
+        "custo": 2194883.073336,
+        "limite": 2177901.952017,
+        "economia": 0.0,
+        "parte": 0.0,
+        "parte_maxima": 0.007737,
+        "abertos": []
+      }
+    }
+  },
+  "simulacao": {
+    "replicas": 30,
+    "casos": {
+      "normal": {
+        "hoje": {
+          "custo": {
+            "media": 3996657.403049,
+            "de": 3996283.64898,
+            "ate": 3997031.157118
+          },
+          "prazo_medio": {
+            "media": 2.91597,
+            "de": 2.912999,
+            "ate": 2.918941
+          },
+          "otif": {
+            "media": 0.997988,
+            "de": 0.997828,
+            "ate": 0.998147
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.997988,
+            "de": 0.997828,
+            "ate": 0.998147
+          },
+          "avulsas": {
+            "media": 0.011538,
+            "de": 0.002185,
+            "ate": 0.020892
+          },
+          "ocupacao": {
+            "media": 0.499142,
+            "de": 0.498486,
+            "ate": 0.499798
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        },
+        "direta": {
+          "custo": {
+            "media": 3451708.423471,
+            "de": 3451445.279597,
+            "ate": 3451971.567344
+          },
+          "prazo_medio": {
+            "media": 3.005066,
+            "de": 2.999864,
+            "ate": 3.010268
+          },
+          "otif": {
+            "media": 0.989039,
+            "de": 0.988445,
+            "ate": 0.989632
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.984092,
+            "de": 0.983623,
+            "ate": 0.98456
+          },
+          "avulsas": {
+            "media": 0.101282,
+            "de": 0.077285,
+            "ate": 0.125279
+          },
+          "ocupacao": {
+            "media": 0.649399,
+            "de": 0.648622,
+            "ate": 0.650176
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        },
+        "hubs": {
+          "custo": {
+            "media": 2946079.7753,
+            "de": 2945671.560554,
+            "ate": 2946487.990046
+          },
+          "prazo_medio": {
+            "media": 3.05828,
+            "de": 3.051121,
+            "ate": 3.065439
+          },
+          "otif": {
+            "media": 0.987308,
+            "de": 0.986503,
+            "ate": 0.988113
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.941519,
+            "de": 0.939968,
+            "ate": 0.94307
+          },
+          "avulsas": {
+            "media": 0.235897,
+            "de": 0.198995,
+            "ate": 0.2728
+          },
+          "ocupacao": {
+            "media": 0.694384,
+            "de": 0.69354,
+            "ate": 0.695229
+          },
+          "espera_na_doca_h": {
+            "media": 0.18041,
+            "de": 0.158651,
+            "ate": 0.202168
+          }
+        },
+        "completa": {
+          "custo": {
+            "media": 2362048.459891,
+            "de": 2361668.222247,
+            "ate": 2362428.697534
+          },
+          "prazo_medio": {
+            "media": 3.022164,
+            "de": 3.017172,
+            "ate": 3.027157
+          },
+          "otif": {
+            "media": 0.989114,
+            "de": 0.988564,
+            "ate": 0.989663
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.980785,
+            "de": 0.980394,
+            "ate": 0.981177
+          },
+          "avulsas": {
+            "media": 0.414103,
+            "de": 0.385959,
+            "ate": 0.442247
+          },
+          "ocupacao": {
+            "media": 0.832893,
+            "de": 0.831799,
+            "ate": 0.833988
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        }
+      },
+      "sem_folga": {
+        "sem_folga": {
+          "custo": {
+            "media": 2218647.234743,
+            "de": 2216794.940883,
+            "ate": 2220499.528604
+          },
+          "prazo_medio": {
+            "media": 3.622449,
+            "de": 3.602278,
+            "ate": 3.64262
+          },
+          "otif": {
+            "media": 0.898427,
+            "de": 0.893923,
+            "ate": 0.90293
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.896955,
+            "de": 0.893999,
+            "ate": 0.89991
+          },
+          "avulsas": {
+            "media": 2.838462,
+            "de": 2.631663,
+            "ate": 3.04526
+          },
+          "ocupacao": {
+            "media": 0.90445,
+            "de": 0.903608,
+            "ate": 0.905293
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        }
+      },
+      "hub_parado": {
+        "hubs": {
+          "custo": {
+            "media": 2947182.47528,
+            "de": 2946743.772345,
+            "ate": 2947621.178214
+          },
+          "prazo_medio": {
+            "media": 3.079099,
+            "de": 3.071556,
+            "ate": 3.086642
+          },
+          "otif": {
+            "media": 0.98499,
+            "de": 0.984191,
+            "ate": 0.98579
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.935646,
+            "de": 0.933945,
+            "ate": 0.937348
+          },
+          "avulsas": {
+            "media": 1.338462,
+            "de": 1.296058,
+            "ate": 1.380865
+          },
+          "ocupacao": {
+            "media": 0.695188,
+            "de": 0.694345,
+            "ate": 0.696031
+          },
+          "espera_na_doca_h": {
+            "media": 0.181611,
+            "de": 0.160693,
+            "ate": 0.202529
+          }
+        }
+      },
+      "demanda_acima": {
+        "hoje": {
+          "custo": {
+            "media": 3998415.829532,
+            "de": 3997905.21889,
+            "ate": 3998926.440175
+          },
+          "prazo_medio": {
+            "media": 2.992619,
+            "de": 2.987609,
+            "ate": 2.997629
+          },
+          "otif": {
+            "media": 0.992124,
+            "de": 0.991629,
+            "ate": 0.992619
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.992124,
+            "de": 0.991629,
+            "ate": 0.992619
+          },
+          "avulsas": {
+            "media": 0.223077,
+            "de": 0.184725,
+            "ate": 0.261429
+          },
+          "ocupacao": {
+            "media": 0.548934,
+            "de": 0.548192,
+            "ate": 0.549676
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        },
+        "hubs": {
+          "custo": {
+            "media": 2970654.173494,
+            "de": 2969213.804587,
+            "ate": 2972094.542401
+          },
+          "prazo_medio": {
+            "media": 3.505703,
+            "de": 3.48475,
+            "ate": 3.526657
+          },
+          "otif": {
+            "media": 0.932543,
+            "de": 0.929422,
+            "ate": 0.935663
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.853155,
+            "de": 0.847057,
+            "ate": 0.859252
+          },
+          "avulsas": {
+            "media": 2.853846,
+            "de": 2.672167,
+            "ate": 3.035525
+          },
+          "ocupacao": {
+            "media": 0.759047,
+            "de": 0.758189,
+            "ate": 0.759906
+          },
+          "espera_na_doca_h": {
+            "media": 0.187915,
+            "de": 0.165969,
+            "ate": 0.20986
+          }
+        },
+        "completa": {
+          "custo": {
+            "media": 2391615.87875,
+            "de": 2389761.106868,
+            "ate": 2393470.650632
+          },
+          "prazo_medio": {
+            "media": 3.535831,
+            "de": 3.518076,
+            "ate": 3.553586
+          },
+          "otif": {
+            "media": 0.905554,
+            "de": 0.901785,
+            "ate": 0.909323
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.91833,
+            "de": 0.915551,
+            "ate": 0.921109
+          },
+          "avulsas": {
+            "media": 3.45641,
+            "de": 3.279679,
+            "ate": 3.633142
+          },
+          "ocupacao": {
+            "media": 0.908927,
+            "de": 0.908052,
+            "ate": 0.909801
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        }
+      },
+      "veiculo_falta": {
+        "hoje": {
+          "custo": {
+            "media": 3996730.473427,
+            "de": 3996150.540014,
+            "ate": 3997310.406841
+          },
+          "prazo_medio": {
+            "media": 2.909545,
+            "de": 2.906602,
+            "ate": 2.912487
+          },
+          "otif": {
+            "media": 0.996561,
+            "de": 0.996398,
+            "ate": 0.996724
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.996561,
+            "de": 0.996398,
+            "ate": 0.996724
+          },
+          "avulsas": {
+            "media": 0.016667,
+            "de": 0.006916,
+            "ate": 0.026417
+          },
+          "ocupacao": {
+            "media": 0.499195,
+            "de": 0.498531,
+            "ate": 0.499859
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        },
+        "hubs": {
+          "custo": {
+            "media": 2946696.873698,
+            "de": 2946165.030735,
+            "ate": 2947228.716661
+          },
+          "prazo_medio": {
+            "media": 3.113273,
+            "de": 3.105873,
+            "ate": 3.120672
+          },
+          "otif": {
+            "media": 0.9835,
+            "de": 0.982705,
+            "ate": 0.984296
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.932054,
+            "de": 0.930512,
+            "ate": 0.933596
+          },
+          "avulsas": {
+            "media": 0.307692,
+            "de": 0.259099,
+            "ate": 0.356286
+          },
+          "ocupacao": {
+            "media": 0.69426,
+            "de": 0.693371,
+            "ate": 0.695148
+          },
+          "espera_na_doca_h": {
+            "media": 0.181952,
+            "de": 0.163621,
+            "ate": 0.200284
+          }
+        },
+        "completa": {
+          "custo": {
+            "media": 2364862.041401,
+            "de": 2364111.417398,
+            "ate": 2365612.665404
+          },
+          "prazo_medio": {
+            "media": 3.055535,
+            "de": 3.050416,
+            "ate": 3.060654
+          },
+          "otif": {
+            "media": 0.985378,
+            "de": 0.984797,
+            "ate": 0.985959
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.976884,
+            "de": 0.976385,
+            "ate": 0.977382
+          },
+          "avulsas": {
+            "media": 0.675641,
+            "de": 0.621814,
+            "ate": 0.729468
+          },
+          "ocupacao": {
+            "media": 0.832466,
+            "de": 0.83141,
+            "ate": 0.833522
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        }
+      },
+      "estrada_incerta": {
+        "hoje": {
+          "custo": {
+            "media": 3996657.403049,
+            "de": 3996283.64898,
+            "ate": 3997031.157118
+          },
+          "prazo_medio": {
+            "media": 2.916508,
+            "de": 2.913126,
+            "ate": 2.919889
+          },
+          "otif": {
+            "media": 0.99385,
+            "de": 0.993637,
+            "ate": 0.994062
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.99385,
+            "de": 0.993637,
+            "ate": 0.994062
+          },
+          "avulsas": {
+            "media": 0.011538,
+            "de": 0.002185,
+            "ate": 0.020892
+          },
+          "ocupacao": {
+            "media": 0.499142,
+            "de": 0.498486,
+            "ate": 0.499798
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        },
+        "hubs": {
+          "custo": {
+            "media": 2946321.928337,
+            "de": 2945915.547223,
+            "ate": 2946728.309451
+          },
+          "prazo_medio": {
+            "media": 3.063201,
+            "de": 3.056094,
+            "ate": 3.070308
+          },
+          "otif": {
+            "media": 0.983414,
+            "de": 0.982595,
+            "ate": 0.984232
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.93523,
+            "de": 0.933903,
+            "ate": 0.936557
+          },
+          "avulsas": {
+            "media": 0.255128,
+            "de": 0.216209,
+            "ate": 0.294047
+          },
+          "ocupacao": {
+            "media": 0.694461,
+            "de": 0.693602,
+            "ate": 0.695319
+          },
+          "espera_na_doca_h": {
+            "media": 0.179465,
+            "de": 0.158,
+            "ate": 0.200931
+          }
+        },
+        "completa": {
+          "custo": {
+            "media": 2362048.459891,
+            "de": 2361668.222247,
+            "ate": 2362428.697534
+          },
+          "prazo_medio": {
+            "media": 3.022717,
+            "de": 3.017605,
+            "ate": 3.027829
+          },
+          "otif": {
+            "media": 0.98149,
+            "de": 0.980871,
+            "ate": 0.982109
+          },
+          "otif_na_promessa_de_hoje": {
+            "media": 0.973154,
+            "de": 0.972631,
+            "ate": 0.973677
+          },
+          "avulsas": {
+            "media": 0.414103,
+            "de": 0.385959,
+            "ate": 0.442247
+          },
+          "ocupacao": {
+            "media": 0.832893,
+            "de": 0.831799,
+            "ate": 0.833988
+          },
+          "espera_na_doca_h": {
+            "media": 0.0,
+            "de": 0.0,
+            "ate": 0.0
+          }
+        }
+      }
+    },
+    "nomes": {
+      "demanda_acima": "Demanda 10% acima do plano",
+      "veiculo_falta": "1 em cada 10 veículos falta",
+      "estrada_incerta": "Tempo de estrada 2 vezes mais variável"
+    },
+    "final_menos_hoje": {
+      "custo": {
+        "media": -1634608.943159,
+        "de": -1635092.278335,
+        "ate": -1634125.607983
+      },
+      "prazo_medio": {
+        "media": 0.106195,
+        "de": 0.101913,
+        "ate": 0.110476
+      },
+      "otif": {
+        "media": -0.008874,
+        "de": -0.009362,
+        "ate": -0.008386
+      },
+      "otif_na_promessa_de_hoje": {
+        "media": -0.017202,
+        "de": -0.017557,
+        "ate": -0.016847
+      },
+      "avulsas": {
+        "media": 0.402564,
+        "de": 0.372219,
+        "ate": 0.432909
+      },
+      "ocupacao": {
+        "media": 0.333751,
+        "de": 0.333298,
+        "ate": 0.334204
+      },
+      "espera_na_doca_h": {
+        "media": 0.0,
+        "de": 0.0,
+        "ate": 0.0
+      }
+    },
+    "hub_parado": {
+      "hub": "hub_ribeirao_preto",
+      "nome": "Hub Ribeirão Preto",
+      "funcionando": {
+        "custo": {
+          "media": 2948114.724039,
+          "de": 2945157.243891,
+          "ate": 2951072.204187
+        },
+        "prazo_medio": {
+          "media": 3.059676,
+          "de": 3.042485,
+          "ate": 3.076867
+        },
+        "otif": {
+          "media": 0.987821,
+          "de": 0.98592,
+          "ate": 0.989721
+        },
+        "otif_na_promessa_de_hoje": {
+          "media": 0.940732,
+          "de": 0.937552,
+          "ate": 0.943911
+        },
+        "avulsas": {
+          "media": 0.283333,
+          "de": 0.156579,
+          "ate": 0.410088
+        },
+        "ocupacao": {
+          "media": 0.695255,
+          "de": 0.692177,
+          "ate": 0.698333
+        },
+        "espera_na_doca_h": {
+          "media": 0.175142,
+          "de": 0.151823,
+          "ate": 0.198461
+        }
+      },
+      "parado": {
+        "custo": {
+          "media": 2956031.929022,
+          "de": 2953101.87596,
+          "ate": 2958961.982084
+        },
+        "prazo_medio": {
+          "media": 3.150654,
+          "de": 3.132795,
+          "ate": 3.168514
+        },
+        "otif": {
+          "media": 0.982192,
+          "de": 0.9799,
+          "ate": 0.984484
+        },
+        "otif_na_promessa_de_hoje": {
+          "media": 0.903581,
+          "de": 0.899124,
+          "ate": 0.908039
+        },
+        "avulsas": {
+          "media": 14.166667,
+          "de": 13.919885,
+          "ate": 14.413448
+        },
+        "ocupacao": {
+          "media": 0.698799,
+          "de": 0.696145,
+          "ate": 0.701452
+        },
+        "espera_na_doca_h": {
+          "media": 0.159579,
+          "de": 0.141367,
+          "ate": 0.177792
+        }
+      },
+      "diferenca": {
+        "custo": {
+          "media": 7917.204983,
+          "de": 4860.57325,
+          "ate": 10973.836716
+        },
+        "prazo_medio": {
+          "media": 0.090978,
+          "de": 0.081624,
+          "ate": 0.100332
+        },
+        "otif": {
+          "media": -0.005629,
+          "de": -0.006906,
+          "ate": -0.004351
+        },
+        "otif_na_promessa_de_hoje": {
+          "media": -0.03715,
+          "de": -0.040535,
+          "ate": -0.033765
+        },
+        "avulsas": {
+          "media": 13.883333,
+          "de": 13.616203,
+          "ate": 14.150464
+        },
+        "ocupacao": {
+          "media": 0.003544,
+          "de": 0.002607,
+          "ate": 0.00448
+        },
+        "espera_na_doca_h": {
+          "media": -0.015563,
+          "de": -0.032165,
+          "ate": 0.001039
+        }
+      }
+    }
+  }
+}

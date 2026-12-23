@@ -1,0 +1,17 @@
+{
+  "nome": "hubs",
+  "hubs": [
+    "hub_ribeirao_preto",
+    "hub_londrina",
+    "hub_feira_de_santana",
+    "hub_passo_fundo"
+  ],
+  "solucao": {
+    "objetivo": 2944368.597691,
+    "limite": 2932856.428432,
+    "gap": 0.00391,
+    "parou_no_tempo": false,
+    "custo": 2944368.597691,
+    "prazo_medio": 2.88493
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "nome": "hubs_rotas",
+  "hubs": [
+    "hub_ribeirao_preto",
+    "hub_londrina",
+    "hub_feira_de_santana",
+    "hub_passo_fundo"
+  ],
+  "solucao": {}
+}

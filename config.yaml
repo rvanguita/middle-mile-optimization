@@ -93,7 +93,7 @@ solver:
   gap_com_rotas: 0.003 # o mesmo, entre as rotas escolhidas pela geração de colunas
   segundos: 600 # segurança: parar pelo relógio daria um resultado diferente a cada rodada
   threads: 1 # com 4, o HiGHS leva o mesmo tempo neste modelo
-  processos: 3 # modelos resolvidos lado a lado; cada um usa perto de 650 MB
+  processos: 4 # modelos resolvidos lado a lado; cada um usa perto de 500 MB
 
 # --- O dia a dia: gera o histórico e testa os planos ----------------------------------------------
 simulacao: # tudo aqui é hipótese
