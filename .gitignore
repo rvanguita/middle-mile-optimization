@@ -1,0 +1,11 @@
+# Dados grandes ou que o pipeline refaz (ver data/README.md)
+/data/bruto/
+/data/operacao/
+/data/rapido/
+
+# Ambiente e caches do Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
