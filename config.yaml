@@ -58,6 +58,7 @@ veiculos:
 custos:
   fator_retorno: 0.92 # Resolução ANTT 5.867/2020, art. 5º, § 6º: a volta vazia paga 92% do CCD
   retorno_vazio: 0.7 # hipótese: 7 em cada 10 viagens voltam vazias e pagam a volta
+  parada_extra: 0.5 # hipótese: parte do CC que cada parada a mais paga; o CC cobre uma carga e uma descarga
   hub_fixo_semana: 60000 # hipótese: aluguel e equipe de um hub, em R$
   hub_manuseio_t: 35 # hipótese: descarga, separação e carga, em R$ por tonelada
 
@@ -115,7 +116,7 @@ cenarios: # o que a etapa de mesmo nome resolve de novo, sempre com o modelo com
   quando_vale_o_hub: # todas as combinações
     paradas_por_rota: [1, 2, 3]
     hub_fixo_semana: [15000, 30000, 60000]
-  sensibilidade: # cada item troca só o que mostra
+  sensibilidade: # cada item troca só o que mostra; os textos usam `sem_carreta` e `sem_folga`
     frete_menor: { nome: Frete 20% menor, custos: { reajuste_frete: 0.8 } }
     frete_maior: { nome: Frete 20% maior, custos: { reajuste_frete: 1.2 } }
     demanda_metade: { nome: Metade da demanda, vezes_a_demanda: 0.5 }
@@ -123,6 +124,16 @@ cenarios: # o que a etapa de mesmo nome resolve de novo, sempre com o modelo com
     volta_carregada: { nome: 4 em 10 viagens voltam vazias, custos: { retorno_vazio: 0.4 } }
     volta_vazia: { nome: Todas as viagens voltam vazias, custos: { retorno_vazio: 1.0 } }
     contagem_maior: { nome: CD Contagem 20% maior, cds: { contagem: { capacidade_t: 1260 } } }
+    parada_cara: { nome: Parada a mais paga o dobro, custos: { parada_extra: 1.0 } }
+    carreta_menor: { nome: Só carreta de 5 eixos na loja, veiculos: { carreta_6: { na_loja: false } } }
+    sem_carreta: # o aço vai dobrado, no truck; a malha de hoje usa bitruck
+      nome: Carreta não entra na loja
+      veiculos:
+        truck: { longo: true }
+        bitruck: { longo: true }
+        carreta_5: { na_loja: false }
+        carreta_6: { na_loja: false }
+      malha_atual: { veiculo: bitruck }
     sem_folga: { nome: Veículos cheios até o limite, servico: { ocupacao_de_projeto: 1.0 } }
   estresse: # só na simulação: o plano fica como está, e o dia a dia piora
     demanda_acima: { nome: Demanda 10% acima do plano, vezes_a_demanda: 1.1 }
@@ -167,3 +178,5 @@ rapido: # `--rapido`: o caminho inteiro em um minuto, para a CI. Só o que muda;
       volta_carregada: null
       volta_vazia: null
       contagem_maior: null
+      parada_cara: null
+      carreta_menor: null

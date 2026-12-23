@@ -2,8 +2,8 @@
 
 É a versão "rotas depois": as cargas já estão decididas, e só falta juntar as viagens. A volta ao
 ponto de partida custa menos que a ida, como na régua de `malha.dominio`; por isso a matriz de
-distâncias é assimétrica. Cada parada custa meio CC, e a carga na origem, a outra metade: no PyVRP,
-a parada vira uma unidade de duração. Assim, uma rota custa o mesmo que no modelo integrado.
+distâncias é assimétrica. Cada parada paga uma parte do CC, e a saída paga o resto: no PyVRP, a
+parada vira uma unidade de duração. Assim, uma rota custa o mesmo que no modelo integrado.
 
 O PyVRP só trabalha com números inteiros: distância em hectômetros, custo em milésimos de real e
 carga em quilos e litros.
@@ -132,9 +132,9 @@ def rotear(
                 int(uso * v.carga_t * MIL + FOLGA) if v.longo else 0,
                 limites["paradas_por_rota"] * MIL,
             ],
-            custo_fixo=round(v.cc * MIL / 2),
+            custo_fixo=round(v.cc * MIL * (1 - custos["parada_extra"])),
             custo_da_distancia=round(v.ccd * MIL / 10),
-            custo_da_parada=round(v.cc * MIL / 2),
+            custo_da_parada=round(v.cc * MIL * custos["parada_extra"]),
         )
         for v in inst.de_loja
     ]

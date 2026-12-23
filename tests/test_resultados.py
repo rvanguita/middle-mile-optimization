@@ -209,6 +209,9 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         r.tabela("curva")["custo"].max() > 0.95 * r.planos["hoje"]["custo"]
         and r.planos["completa"]["prazo_medio"] - r.tabela("curva")["prazo_medio"].min() < 1
     ),
+    "só o hub permite usar veículo grande em parte do caminho": lambda r: (
+        r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]["abertos"] != []
+    ),
     "depende mais da operação que do aluguel": lambda r: (
         _economia_do_hub(r).iloc[0].min() > _economia_do_hub(r).iloc[-1].max()
     ),
@@ -228,7 +231,7 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
     "O prazo médio fica igual, mas não para cada loja": lambda r: (
         abs(r.planos["completa"]["prazo_medio"] - r.planos["hoje"]["prazo_medio"]) < 0.1
     ),
-    "A economia quase não se mexe com o frete, com a volta vazia ou com a capacidade": lambda r: (
+    "sobre a malha de hoje quase não se mexe com o frete, com a volta vazia ou com": lambda r: (
         _mudanca(
             r, "frete_menor", "frete_maior", "volta_carregada", "volta_vazia", "contagem_maior"
         )
@@ -238,8 +241,14 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         _casos(r)["reducao"]["demanda_metade"] > _casos(r)["reducao"]["base"] + 0.05
         and _casos(r)["reducao"]["demanda_maior"] < _casos(r)["reducao"]["base"]
     ),
-    "a economia dele é pequena": lambda r: (
-        _casos(r).query("hub_abertos.notna()")["hub_parte"].max() < 0.01
+    "Se as lojas recebem carreta e podem dividir viagem, o hub não se paga": lambda r: (
+        r.ganho_do_hub(3)["parte"] < 0.005
+    ),
+    "A decisão de não abrir hub só muda numa linha: a da loja que não recebe carreta": lambda r: (
+        _casos(r)["hub_parte"]["sem_carreta"] > 0.03
+    ),
+    "Nas outras, o que ele economizaria é quase nada": lambda r: (
+        _casos(r).drop(index="sem_carreta")["hub_parte"].max() < 0.01
     ),
     "Cerca de metade das lojas espera mais": lambda r: (
         0.4 <= r.json("malha")["lojas"]["mais_lentas"] / r.json("dados")["lojas"] <= 0.6

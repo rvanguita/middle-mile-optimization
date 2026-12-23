@@ -74,6 +74,7 @@ class Precificador:
             raise ValueError("paradas_por_rota vai de 1 a 3")
         custos = inst.cfg["custos"]
         self.volta = custos["fator_retorno"] * custos["retorno_vazio"]
+        self.parada = custos["parada_extra"]  # em partes do CC; a primeira parada também paga
         self.uso = inst.cfg["servico"]["ocupacao_de_projeto"]
         self.km = np.array([[inst.km(a, b) for b in inst.lojas] for a in inst.lojas])
         origens = [*inst.cds, *modelo.hubs]
@@ -136,7 +137,8 @@ class Precificador:
         for e in self.entregas:
             valores = e.valores(precos)
             for n, v in enumerate(self.inst.de_loja):
-                achadas += self._do_veiculo(e, n, v, valores - e.frequencia * v.cc / 2, dia, tudo)
+                ganho = valores - e.frequencia * v.cc * self.parada
+                achadas += self._do_veiculo(e, n, v, ganho, dia, tudo)
         return sorted(achadas, key=lambda c: c.reduzido)
 
     def _do_veiculo(
@@ -158,7 +160,8 @@ class Precificador:
         junto_t, junto_m3 = peso[:, None] + peso, volume[:, None] + volume
         pode = (loja[:, None] != loja) & (junto_t <= teto_t) & (junto_m3 <= teto_m3)
         pode &= atraso <= folga
-        aberta = por_km * (ate[:, None] + entre) + e.frequencia * v.cc / 2  # sem a volta
+        saida = e.frequencia * v.cc * (1 - self.parada)
+        aberta = por_km * (ate[:, None] + entre) + saida  # sem a volta
         aberta = aberta - rende[:, None] - rende + dia * t * atraso
         pares = np.where(pode, aberta + por_km * self.volta * ate, np.inf)
         achadas = [

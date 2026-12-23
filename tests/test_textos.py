@@ -107,3 +107,12 @@ def test_os_comandos_do_readme_existem():
     assert citados == set(servicos)
     etapas = set(re.findall(r"docker compose run --rm malha (\w+)", readme))
     assert etapas <= {*ETAPAS, *OUTROS}
+
+
+@pytest.mark.parametrize("documento", DOCUMENTOS)
+def test_toda_formula_usa_a_sintaxe_que_o_github_protege(documento):
+    """Com `$x$`, o GitHub apaga barras invertidas: `\\{0,1\\}` perde as chaves."""
+    texto = (RAIZ / documento).read_text(encoding="utf-8")
+    protegidas = r"```.*?```|\$`[^`]+`\$|`[^`\n]*`"
+    sobra = re.sub(protegidas, "", texto, flags=re.DOTALL)
+    assert re.findall(r"\$\$|\$[^\s\d|*]", sobra) == []

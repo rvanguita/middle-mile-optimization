@@ -95,10 +95,9 @@ def _curva(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
     )
     gravar_tabela(cfg, "curva", curva)
     for r in curva.itertuples():
-        print(
-            f"até {e.dias(r.prazo_maximo, 2):<10} {e.reais(r.custo):>14}  {r.hubs} hubs  "
-            f"gap {e.porcento(r.gap, 2)}"
-        )
+        livre = r.prazo_maximo == SEM_LIMITE
+        prazo = "sem limite" if livre else f"até {e.dias(r.prazo_maximo, 2)}"
+        print(f"{prazo:<14} {e.reais(r.custo):>14}  {r.hubs} hubs  gap {e.porcento(r.gap, 2)}")
     return curva.to_dict("records")
 
 

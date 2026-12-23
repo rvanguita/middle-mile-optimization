@@ -158,14 +158,16 @@ def _todas_as_rotas(modelo: ModeloDaMalha) -> list:
 
 
 @pytest.mark.parametrize(
-    ("demanda", "custo_do_hub", "folga", "rotas_de"),
-    [(1.0, 4000, 0.5, "cd_"), (0.4, 500, 4.0, "hub_")],
-    ids=["rotas do CD", "rotas do hub"],
+    ("demanda", "custo_do_hub", "folga", "parada_extra", "rotas_de"),
+    [(1.0, 4000, 0.5, 0.5, "cd_"), (0.4, 500, 4.0, 0.5, "hub_"), (0.4, 4000, 1.0, 1.0, "cd_")],
+    ids=["rotas do CD", "rotas do hub", "parada cara"],
 )
 def test_geracao_de_colunas_acha_o_que_a_enumeracao_acha(
-    miniatura, demanda, custo_do_hub, folga, rotas_de
+    miniatura, demanda, custo_do_hub, folga, parada_extra, rotas_de
 ):
-    inst = miniatura.com_config(custos={"hub_fixo_semana": custo_do_hub})
+    inst = miniatura.com_config(
+        custos={"hub_fixo_semana": custo_do_hub, "parada_extra": parada_extra}
+    )
     inst = inst.com_demanda(inst.demanda * demanda)
     prazo = medir(inst, malha_de_hoje(inst))["prazo_medio"] + folga
     parcial = ModeloDaMalha(inst)

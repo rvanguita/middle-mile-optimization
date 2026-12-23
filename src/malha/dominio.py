@@ -130,13 +130,15 @@ class Instancia:
     def custo(self, a: str, linha: str, v: Veiculo, vazia: float | None = None) -> float:
         """R$ de uma viagem de `a` pelas paradas da linha. `vazia` é a parte da volta sem carga.
 
-        O CC do piso paga uma carga e uma descarga. Cada parada a mais é outra descarga: meio CC.
+        O CC do piso paga uma carga e uma descarga. Cada parada a mais é outra descarga, e paga a
+        parte do CC que está em `parada_extra`.
         """
         custos = self.cfg["custos"]
         parte = custos["retorno_vazio"] if vazia is None else vazia
         ida, volta = self.km_da_linha(a, linha)
         pago = ida + custos["fator_retorno"] * parte * volta
-        return v.ccd * pago + v.cc * (1 + len(paradas(linha))) / 2
+        extras = custos["parada_extra"] * (len(paradas(linha)) - 1)
+        return v.ccd * pago + v.cc * (1 + extras)
 
     def km_da_linha(self, a: str, linha: str) -> tuple[float, float]:
         """Da origem à última parada, e de volta."""

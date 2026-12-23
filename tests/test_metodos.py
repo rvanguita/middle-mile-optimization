@@ -137,9 +137,11 @@ def test_padrao_usa_a_frota_mais_barata(reduzida, semente):
                     assert certo >= min(maiores, default=np.inf) - 1e-6
 
 
-def test_roteirizador_acha_as_rotas_mais_baratas(reduzida):
+@pytest.mark.parametrize("parada_extra", [0.5, 1.0])
+def test_roteirizador_acha_as_rotas_mais_baratas(reduzida, parada_extra):
     """Contra todas as divisões de sete lojas em viagens de até três paradas."""
-    inst, origem = reduzida, "hub_ribeirao_preto"
+    inst = reduzida.com_config(custos={"parada_extra": parada_extra})
+    origem = "hub_ribeirao_preto"
     uso = inst.cfg["servico"]["ocupacao_de_projeto"]
     lojas = inst.lojas[:7]
     sorteio = np.random.default_rng(3)

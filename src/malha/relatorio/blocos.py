@@ -108,6 +108,7 @@ def resumo(r: Resultados) -> str:
     abertos = len(nova["hubs_abertos"])
     menos, junto = 1 - nova["custo"] / hoje["custo"], 1 - nova["custo"] / antes["custo"]
     casos = r.json("cenarios")["simulacao"]["casos"]
+    sem = r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]
     otif = {
         (caso, p): e.porcento(casos[caso][p]["otif"]["media"], 1)
         for caso in ("normal", "demanda_acima")
@@ -118,10 +119,11 @@ def resumo(r: Resultados) -> str:
         f"custa {e.milhoes(nova['custo'])} por semana, contra {e.milhoes(hoje['custo'])}. O prazo "
         f"médio planejado é de {e.dias(nova['prazo_medio'])}, contra "
         f"{e.dias(hoje['prazo_medio'])}.",
-        f"**{f'{abertos} hubs' if abertos else 'Nenhum hub'}.** Quando cada viagem atende uma loja "
-        f"só, abrir hubs economiza {e.porcento(uma['parte'])}. Quando pode atender até "
-        f"{lojas_por_viagem}, nenhuma malha com hubs economiza mais que "
-        f"{e.porcento(varias['parte_maxima'], 1)}.",
+        f"**{f'{abertos} hubs' if abertos else 'Nenhum hub'}, se a loja recebe carreta.** Quando "
+        f"cada viagem atende uma loja só, abrir hubs economiza {e.porcento(uma['parte'])}. Quando "
+        f"pode atender até {lojas_por_viagem}, nenhuma malha com hubs economiza mais que "
+        f"{e.porcento(varias['parte_maxima'], 1)}. Sem carreta na loja, a conta muda: a melhor "
+        f"malha abre {len(sem['abertos'])} e economiza {e.porcento(sem['parte'], 1)}.",
         f"**Decidir tudo junto vale {e.porcento(junto)}.** Escolher os hubs primeiro e o resto "
         f"depois leva a {e.milhoes(antes['custo'])} por semana.",
         f"**O preço é ter menos folga.** Na simulação do dia a dia, {otif['normal', 'completa']} "
@@ -500,6 +502,20 @@ def hub(r: Resultados) -> str:
 
 
 @bloco
+def sem_carreta(r: Resultados) -> str:
+    """A hipótese que muda a decisão sobre os hubs."""
+    x = r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]
+    if not x["abertos"]:
+        return "Mesmo que só truck e bitruck entrem na loja, a melhor malha continua sem hub."
+    cidades = e.lista([r.nome(h).removeprefix("Hub ") for h in x["abertos"]])
+    return (
+        f"Se só truck e bitruck entram na loja, a melhor malha abre hub em {cidades}, e custa "
+        f"{e.porcento(x['parte'], 1)} menos que a melhor sem hub. Nenhuma com hubs passaria de "
+        f"{e.porcento(x['parte_maxima'], 1)}."
+    )
+
+
+@bloco
 def sensibilidade(r: Resultados) -> str:
     casos = r.json("cenarios")["sensibilidade"].values()
     linhas = [
@@ -509,14 +525,19 @@ def sensibilidade(r: Resultados) -> str:
             e.milhoes(x["hub"]["custo"]),
             e.porcento(-x["reducao"]),
             len(x["hub"]["abertos"]),
+            f"{e.porcento(x['hub']['parte'], 1)} a {e.porcento(x['hub']['parte_maxima'], 1)}",
             e.porcento(x["gap"], 1),
         ]
         for x in casos
     ]
-    texto = tabela(["Hipótese", "Hoje", "Melhor malha", "Diferença", "Hubs", OTIMO], linhas)
+    cabecalho = ["Hipótese", "Hoje", "Melhor malha", "Diferença", "Hubs", "Economia dos hubs"]
+    texto = tabela([*cabecalho, OTIMO], linhas)
     if all(x["hoje_cabe"] for x in casos):
         return texto
-    return texto + "\n\n¹ Nesse caso, a malha de hoje passa da capacidade de algum CD."
+    return (
+        f"{texto}\n\n¹ Nesse caso, a malha de hoje não caberia na operação: passa da capacidade de "
+        "um CD ou do limite de veículos por dia numa loja."
+    )
 
 
 @bloco

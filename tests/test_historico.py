@@ -74,12 +74,14 @@ def test_carga_util_e_o_limite_legal_menos_a_tara(cfg, reduzida):
         assert v.carga_t == pytest.approx(sum(limites[g] for g in d["grupos"]) - d["tara_t"])
 
 
-def test_custo_de_uma_viagem_conferido_a_mao(reduzida):
+@pytest.mark.parametrize("parada_extra", [0.5, 1.0])
+def test_custo_de_uma_viagem_conferido_a_mao(reduzida, parada_extra):
     """São Paulo a Ribeirão Preto e volta, e a mesma viagem com uma parada no meio."""
+    reduzida = reduzida.com_config(custos={"parada_extra": parada_extra})
     v = reduzida.veiculos["carreta_5"]
     a, b, meio = "cd_cajamar", "loja_ribeirao_preto", "loja_campinas"
     km = reduzida.km(a, b)
     assert reduzida.custo(a, b, v) == pytest.approx(6.8284 * km * (1 + 0.92 * 0.7) + 657.56)
     pelo_meio = reduzida.km(a, meio) + reduzida.km(meio, b)
-    esperado = 6.8284 * (pelo_meio + 0.92 * 0.7 * km) + 1.5 * 657.56
+    esperado = 6.8284 * (pelo_meio + 0.92 * 0.7 * km) + (1 + parada_extra) * 657.56
     assert reduzida.custo(a, f"{meio}+{b}", v) == pytest.approx(esperado)

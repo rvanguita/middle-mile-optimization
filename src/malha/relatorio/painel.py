@@ -16,7 +16,7 @@ from malha.dominio import Instancia, paradas
 from malha.etapas.comum import ler_plano, operacao
 from malha.etapas.malha import listar_linhas
 from malha.relatorio import estilo as e
-from malha.relatorio.blocos import Resultados, prazo, resumo, variacao
+from malha.relatorio.blocos import Resultados, prazo, resumo, sem_carreta, variacao
 
 ALTURA = 420
 
@@ -305,6 +305,7 @@ def aba_hubs() -> None:
         "A coluna é o que a melhor malha encontrada economiza. "
         "O traço vai até onde nenhuma malha com hubs passa."
     )
+    st.markdown(f"A grade supõe que a loja receba carreta. {sem_carreta(resultados())}")
     mostrar(figura, "Economia dos hubs por lojas por viagem e custo fixo")
     colunas = {
         "paradas_por_rota": "Lojas por viagem, até",
@@ -359,10 +360,11 @@ def aba_sensibilidade() -> None:
         "hoje": "Hoje (R$)",
         "hub_custo": "Melhor malha (R$)",
         "reducao": "Redução (%)",
+        "hub_parte": "Economia dos hubs (%)",
         "hub_parte_maxima": "Economia máxima dos hubs (%)",
         "gap": "Distância máxima do ótimo (%)",
     }
-    por_cento = {x: 100 * t[x] for x in ("reducao", "hub_parte_maxima", "gap")}
+    por_cento = {x: 100 * t[x] for x in ("reducao", "hub_parte", "hub_parte_maxima", "gap")}
     formatos = {"Hoje (R$)": "localized", "Melhor malha (R$)": "localized"}
     formatos |= {n: "%.1f" for n in list(colunas.values())[3:]}
     ver_tabela(t.assign(**por_cento)[list(colunas)].rename(columns=colunas), formatos)
