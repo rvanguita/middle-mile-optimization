@@ -6,7 +6,6 @@ streamlit run src/malha/relatorio/painel.py
 from __future__ import annotations
 
 import json
-from typing import NamedTuple
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -17,21 +16,9 @@ from malha.dominio import Instancia, paradas
 from malha.etapas.comum import ler_plano, operacao
 from malha.etapas.malha import listar_linhas
 from malha.relatorio import estilo as e
-from malha.relatorio.blocos import Resultados, variacao
+from malha.relatorio.blocos import Resultados, prazo, resumo, variacao
 
 ALTURA = 420
-
-
-class Cores(NamedTuple):
-    tinta: str
-    fundo: str
-    terra: str
-    destaque: str
-    neutro: str
-
-
-CLARO = Cores(e.TINTA, e.FUNDO, "#ececec", e.DESTAQUE, e.NEUTRO)
-ESCURO = Cores("#efefef", "#191919", "#303030", "#338ced", "#9c9c9c")
 
 
 # --- Leitura -------------------------------------------------------------------------------------
@@ -76,10 +63,6 @@ def contornos() -> tuple[list, list]:
 # --- Peças ---------------------------------------------------------------------------------------
 
 
-def cores() -> Cores:
-    return ESCURO if st.context.theme.type == "dark" else CLARO
-
-
 def mostrar(figura: go.Figure, descricao: str, altura: int = ALTURA) -> None:
     figura.update_layout(
         height=altura,
@@ -90,10 +73,14 @@ def mostrar(figura: go.Figure, descricao: str, altura: int = ALTURA) -> None:
     st.plotly_chart(figura, config={"displayModeBar": False}, alt=descricao)
 
 
+def numeros(tabela: pd.DataFrame, formatos: dict[str, str], altura: int | str = "auto") -> None:
+    colunas = {c: st.column_config.NumberColumn(format=f) for c, f in formatos.items()}
+    st.dataframe(tabela, hide_index=True, column_config=colunas, height=altura)
+
+
 def ver_tabela(tabela: pd.DataFrame, formatos: dict[str, str]) -> None:
     with st.expander("Ver os números"):
-        colunas = {c: st.column_config.NumberColumn(format=f) for c, f in formatos.items()}
-        st.dataframe(tabela, hide_index=True, column_config=colunas)
+        numeros(tabela, formatos)
 
 
 # --- Abas ----------------------------------------------------------------------------------------
@@ -112,15 +99,22 @@ def indicadores() -> None:
             variacao(hoje["viagens"], nova["viagens"]),
         ),
     ]
-    inversos = ("Custo por semana", "Viagens por semana")
+    menos_e_melhor = ("Custo por semana", "Viagens por semana")
     for coluna, (rotulo, valor, delta) in zip(st.columns(len(itens)), itens, strict=True):
-        cor = "off" if delta.startswith("hoje") else "inverse" if rotulo in inversos else "normal"
-        seta = "off" if cor == "off" else "auto"
-        coluna.metric(rotulo, valor, delta, delta_color=cor, delta_arrow=seta, border=True)
+        neutro = delta.startswith("hoje")
+        cor = "off" if neutro else "inverse" if rotulo in menos_e_melhor else "normal"
+        coluna.metric(
+            rotulo,
+            valor,
+            delta.replace("−", "-"),  # é pelo hífen que o Streamlit sabe que caiu
+            delta_color=cor,
+            delta_arrow="off" if neutro else "auto",
+            border=True,
+        )
 
 
 def aba_mapa() -> None:
-    inst, c = instancia(), cores()
+    inst = instancia()
     esquerda, direita = st.columns([3, 1])
     nome = esquerda.segmented_control(
         "Malha", e.PASSOS, default="completa", format_func=e.PLANOS.get, required=True
@@ -133,8 +127,8 @@ def aba_mapa() -> None:
     figura = go.Figure()
     x, y = contornos()
     figura.add_scatter(
-        x=x, y=y, mode="lines", fill="toself", fillcolor=c.terra, hoverinfo="skip",
-        showlegend=False, line={"color": c.fundo, "width": 1},
+        x=x, y=y, mode="lines", fill="toself", fillcolor=e.TERRA, hoverinfo="skip",
+        showlegend=False, line={"color": e.FUNDO, "width": 1},
     )  # fmt: skip
     x, y, meio = [], [], []
     for r in t.itertuples():
@@ -151,17 +145,16 @@ def aba_mapa() -> None:
         ]
     figura.add_scatter(
         x=x, y=y, mode="lines", name="Linha de entrega", hoverinfo="skip",
-        line={"color": c.destaque, "width": 1.4},
+        line={"color": e.DESTAQUE, "width": 1.4},
     )  # fmt: skip
-    if meio:  # alvos invisíveis no meio de cada trecho: a linha sozinha é fina demais para acertar
-        mx, my, notas = zip(*meio, strict=True)
-        figura.add_scatter(
-            x=mx, y=my, mode="markers", hovertext=notas, hoverinfo="text", showlegend=False,
-            marker={"size": 16, "opacity": 0},
-        )  # fmt: skip
-    lojas = (
-        resultados().tabela("lojas").set_index("loja").join(inst.locais[["longitude", "latitude"]])
-    )
+    # Alvos invisíveis no meio de cada trecho: a linha sozinha é fina demais para acertar.
+    mx, my, notas = zip(*meio, strict=True)
+    figura.add_scatter(
+        x=mx, y=my, mode="markers", hovertext=notas, hoverinfo="text", showlegend=False,
+        marker={"size": 16, "opacity": 0},
+    )  # fmt: skip
+    ponto = inst.locais[["longitude", "latitude"]]
+    lojas = resultados().tabela("lojas").set_index("loja").join(ponto)
     figura.add_scatter(
         x=lojas["longitude"], y=lojas["latitude"], mode="markers", name="Loja", hoverinfo="text",
         hovertext=[
@@ -169,41 +162,43 @@ def aba_mapa() -> None:
             f"Prazo: {e.dias(r.prazo_hoje)} hoje, {e.dias(r.prazo_novo)} na proposta"
             for r in lojas.itertuples()
         ],
-        marker={"size": 9, "color": c.tinta, "line": {"color": c.fundo, "width": 2}},
+        marker={"size": 9, "color": e.TINTA, "line": {"color": e.FUNDO, "width": 2}},
     )  # fmt: skip
     pontos = inst.locais.loc[origens]
     figura.add_scatter(
         x=pontos["longitude"], y=pontos["latitude"], mode="markers", name="CD ou hub",
         hovertext=pontos["nome"], hoverinfo="text",
         marker={"size": 14, "symbol": "square", "color": e.ALERTA,
-                "line": {"color": c.fundo, "width": 2}},
+                "line": {"color": e.FUNDO, "width": 2}},
     )  # fmt: skip
     figura.update_layout(legend={"orientation": "h", "y": 0, "yanchor": "top"}, hovermode="closest")
-    lados = inst.locais[["longitude", "latitude"]].agg(["min", "max"])
-    figura.update_xaxes(visible=False, range=lados["longitude"] + [-2, 2])
-    figura.update_yaxes(visible=False, range=lados["latitude"] + [-1.5, 1.5], scaleanchor="x")
-    mostrar(figura, f"Mapa das linhas de entrega da malha: {e.PLANOS[nome]}", altura=640)
+    lados = ponto.agg(["min", "max"])
+    figura.update_xaxes(visible=False, range=lados["longitude"] + [-1, 1], constrain="domain")
+    figura.update_yaxes(visible=False, range=lados["latitude"] + [-1, 1], scaleanchor="x")
 
+    esquerda, direita = st.columns([1, 1])
+    with esquerda:
+        mostrar(figura, f"Mapa das linhas de entrega da malha: {e.PLANOS[nome]}", altura=620)
     colunas = {
         "trajeto": "Linha",
         "saidas": "Dias por semana",
-        "viagens": "Viagens por semana",
-        "veiculos": "Veículo",
-        "peso_t": "Toneladas",
         "ocupacao": "Ocupação (%)",
         "frete": "Frete por semana (R$)",
+        "veiculos": "Veículo",
     }
     grade = t.assign(ocupacao=100 * t["ocupacao"])[list(colunas)].rename(columns=colunas)
-    formatos = {"Toneladas": "%.0f", "Ocupação (%)": "%.0f", "Frete por semana (R$)": "%.0f"}
-    ver_tabela(grade, formatos)
+    with direita:
+        st.markdown(f"**{len(t)} linhas**, da que leva mais carga à que leva menos")
+        numeros(grade, {"Ocupação (%)": "%.0f", "Frete por semana (R$)": "localized"}, altura=560)
 
 
 def _nome_da_origem(origem: str | None) -> str:
     return "Todas as origens" if origem is None else instancia().nome(origem)
 
 
-def aba_passos() -> None:
-    planos, c = resultados().planos, cores()
+def aba_resumo() -> None:
+    st.markdown(resumo(resultados()))
+    planos = resultados().planos
     nomes = [e.PLANOS[p] for p in e.PASSOS]
     custos = [planos[p]["custo"] for p in e.PASSOS]
     figura = go.Figure(
@@ -212,7 +207,7 @@ def aba_passos() -> None:
             y=nomes,
             orientation="h",
             width=0.42,
-            marker={"color": [c.neutro] * (len(nomes) - 1) + [c.destaque], "cornerradius": 4},
+            marker={"color": [e.NEUTRO] * (len(nomes) - 1) + [e.DESTAQUE], "cornerradius": 4},
             text=[e.milhoes(x) for x in custos],
             textposition="outside",
             hovertext=[
@@ -223,9 +218,9 @@ def aba_passos() -> None:
             hoverinfo="text",
         )
     )
-    figura.update_xaxes(visible=False, range=[0, 1.15 * max(custos)])
+    figura.update_xaxes(visible=False, range=[0, 1.3 * max(custos)])
     figura.update_yaxes(autorange="reversed", ticks="")
-    st.markdown("Cada malha muda uma decisão a mais que a de cima, com o prazo médio de hoje.")
+    st.markdown("**Custo por semana.** Cada malha muda uma decisão a mais que a de cima.")
     mostrar(figura, "Custo por semana em cada passo", altura=340)
     linhas = [
         {
@@ -238,29 +233,28 @@ def aba_passos() -> None:
         }
         for p in e.PASSOS
     ]
-    formatos = {"Custo (R$)": "%.0f", "Prazo médio (dias)": "%.2f", "Ocupação (%)": "%.0f"}
+    formatos = {"Custo (R$)": "localized", "Prazo médio (dias)": "%.2f", "Ocupação (%)": "%.0f"}
     ver_tabela(pd.DataFrame(linhas), formatos | {"Distância máxima do ótimo (%)": "%.1f"})
 
 
 def aba_prazo() -> None:
-    c, hoje = cores(), resultados().planos["hoje"]
-    t = resultados().tabela("curva")
-    pontos = t.drop_duplicates("prazo_medio").sort_values("prazo_medio")
+    hoje = resultados().planos["hoje"]
+    pontos = resultados().curva
     figura = go.Figure()
     for nome, x, y, cor in (
-        ("Menor custo para o prazo", pontos["prazo_medio"], pontos["custo"], c.destaque),
-        ("Hoje", [hoje["prazo_medio"]], [hoje["custo"]], c.neutro),
+        ("Menor custo para o prazo", pontos["prazo_medio"], pontos["custo"], e.DESTAQUE),
+        ("Hoje", [hoje["prazo_medio"]], [hoje["custo"]], e.NEUTRO),
     ):
         figura.add_scatter(
             x=x, y=[v / 1e6 for v in y], name=nome, mode="lines+markers",
             line={"color": cor, "width": 2},
-            marker={"size": 11, "color": cor, "line": {"color": c.fundo, "width": 2}},
+            marker={"size": 11, "color": cor, "line": {"color": e.FUNDO, "width": 2}},
             hovertemplate="<b>R$ %{y:.2f} mi</b> por semana<br>%{x:.2f} dias<extra></extra>",
         )  # fmt: skip
     figura.update_layout(legend={"orientation": "h", "y": 1.02, "yanchor": "bottom"})
     figura.update_xaxes(title="Prazo médio, do pedido à entrega (dias)", tickformat=".1f")
     figura.update_yaxes(title="R$ milhões por semana", tickformat=".1f")
-    st.markdown("Quanto custa, no mínimo, cada prazo médio.")
+    st.markdown(prazo(resultados()))
     mostrar(figura, "Curva de custo mínimo por prazo médio")
     colunas = {
         "prazo_maximo": "Prazo médio de até (dias)",
@@ -269,9 +263,10 @@ def aba_prazo() -> None:
         "hubs": "Hubs",
         "gap": "Distância máxima do ótimo (%)",
     }
+    t = resultados().tabela("curva")
     grade = t.assign(gap=100 * t["gap"])[list(colunas)].rename(columns=colunas)
-    formatos = dict(zip(colunas.values(), ("%.2f", "%.0f", "%.2f", "%d", "%.1f"), strict=True))
-    ver_tabela(grade, formatos)
+    formatos = zip(colunas.values(), ("%.2f", "localized", "%.2f", "%d", "%.1f"), strict=True)
+    ver_tabela(grade, dict(formatos))
 
 
 def aba_hubs() -> None:
@@ -301,7 +296,7 @@ def aba_hubs() -> None:
         )
     figura.update_layout(
         barmode="group",
-        bargap=0.55,
+        bargap=0.75,
         bargroupgap=0.15,
         legend={"title": "Custo fixo de um hub, por semana", "x": 1, "xanchor": "right", "y": 1},
     )
@@ -320,7 +315,7 @@ def aba_hubs() -> None:
         "parte_maxima": "Economia máxima (%)",
     }
     grade = t.assign(parte=100 * t["parte"], parte_maxima=100 * t["parte_maxima"])
-    formatos = {n: "%.0f" for n in list(colunas.values())[1:4]}
+    formatos = {n: "localized" for n in list(colunas.values())[1:4]}
     formatos |= {"Economia (%)": "%.1f", "Economia máxima (%)": "%.1f"}
     ver_tabela(grade[list(colunas)].rename(columns=colunas), formatos)
 
@@ -331,7 +326,6 @@ def _quantos_hubs(abertos: str | float) -> str:
 
 
 def aba_sensibilidade() -> None:
-    c = cores()
     t = resultados().tabela("sensibilidade").sort_values("reducao", ascending=False)
     figura = go.Figure(
         go.Bar(
@@ -340,7 +334,7 @@ def aba_sensibilidade() -> None:
             orientation="h",
             width=0.5,
             marker={
-                "color": [c.destaque if x == "base" else c.neutro for x in t["cenario"]],
+                "color": [e.DESTAQUE if x == "base" else e.NEUTRO for x in t["cenario"]],
                 "cornerradius": 4,
             },
             text=[e.porcento(x) for x in t["reducao"]],
@@ -354,7 +348,7 @@ def aba_sensibilidade() -> None:
             hoverinfo="text",
         )
     )
-    figura.update_xaxes(visible=False, range=[0, 115 * t["reducao"].max()])
+    figura.update_xaxes(visible=False, range=[0, 130 * t["reducao"].max()])
     figura.update_yaxes(autorange="reversed", ticks="")
     st.markdown(
         "Quanto a melhor malha custa a menos que a de hoje, com as duas sob a mesma hipótese."
@@ -369,20 +363,20 @@ def aba_sensibilidade() -> None:
         "gap": "Distância máxima do ótimo (%)",
     }
     por_cento = {x: 100 * t[x] for x in ("reducao", "hub_parte_maxima", "gap")}
-    formatos = {"Hoje (R$)": "%.0f", "Melhor malha (R$)": "%.0f"}
+    formatos = {"Hoje (R$)": "localized", "Melhor malha (R$)": "localized"}
     formatos |= {n: "%.1f" for n in list(colunas.values())[3:]}
     ver_tabela(t.assign(**por_cento)[list(colunas)].rename(columns=colunas), formatos)
 
 
 def aba_dia_a_dia() -> None:
-    c, nomes = cores(), resultados().json("cenarios")["simulacao"]["nomes"]
+    nomes = resultados().json("cenarios")["simulacao"]["nomes"]
     t = resultados().tabela("simulacao")
-    t = t[t["janela"] == "periodo"]
     casos = {"normal": "Dia a dia normal"} | nomes
+    todos = t[(t["janela"] == "periodo") & t["caso"].isin(list(casos))]
     caso = st.segmented_control(
         "Caso", list(casos), default="normal", format_func=casos.get, required=True
     )
-    t = t[t["caso"] == caso]
+    t = todos[todos["caso"] == caso]
     medidas = {"custo": ("Custo por semana (R$ milhões)", 1e-6), "otif": ("OTIF (%)", 100)}
     for coluna, (medida, (titulo, vezes)) in zip(st.columns(2), medidas.items(), strict=True):
         figura = go.Figure()
@@ -391,9 +385,13 @@ def aba_dia_a_dia() -> None:
                 x=vezes * g[medida], name=e.PLANOS[plano], boxpoints="all", pointpos=0, jitter=0.6,
                 fillcolor="rgba(0,0,0,0)", line={"width": 0}, showlegend=False,
                 marker={"size": 8, "opacity": 0.6,
-                        "color": c.destaque if plano == "completa" else c.neutro},
+                        "color": e.DESTAQUE if plano == "completa" else e.NEUTRO},
                 hovertemplate="<b>%{x:.2f}</b><extra></extra>",
             )  # fmt: skip
+        # O eixo é o mesmo em todos os casos: ao trocar de caso, o que anda são os pontos.
+        menor, maior = vezes * todos[medida].min(), vezes * todos[medida].max()
+        folga = 0.05 * (maior - menor)
+        figura.update_xaxes(range=[menor - folga, maior + folga], tickformat=".1f")
         figura.update_yaxes(autorange="reversed", ticks="")
         with coluna:
             st.markdown(f"**{titulo}**, uma marca por réplica")
@@ -411,10 +409,8 @@ def aba_dia_a_dia() -> None:
     media[por_cento] *= 100
     media.index = media.index.map(e.PLANOS)
     grade = media.rename_axis("Malha").reset_index().rename(columns=colunas)
-    formatos = dict(
-        zip(colunas.values(), ("%.0f", "%.2f", "%.1f", "%.1f", "%.1f", "%.0f"), strict=True)
-    )
-    ver_tabela(grade, formatos)
+    formatos = ("localized", "%.2f", "%.1f", "%.1f", "%.1f", "%.0f")
+    ver_tabela(grade, dict(zip(colunas.values(), formatos, strict=True)))
 
 
 def main() -> None:
@@ -429,8 +425,8 @@ def main() -> None:
         return
     indicadores()
     abas = {
+        "Resumo": aba_resumo,
         "Mapa": aba_mapa,
-        "Passos": aba_passos,
         "Prazo": aba_prazo,
         "Hubs": aba_hubs,
         "Sensibilidade": aba_sensibilidade,

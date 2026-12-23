@@ -10,10 +10,14 @@ import re
 from collections.abc import Callable
 from functools import cache, partial
 
+import pandas as pd
+
 from malha.config import Config
+from malha.dominio import montar
 from malha.etapas.comum import ler, ler_tabela
 from malha.relatorio import estilo as e
 
+NUMERO = re.compile(r"[+−]?(R\$ )?\d|–?$")  # começa como número, ou é vazio ou traço
 MARCADOR = re.compile(r"(<!-- tabela:(\w+) -->\n)(.*?)(<!-- fim:\2 -->)", re.DOTALL)
 ERROS = {
     "remessa_duplicada": ("Remessa registrada duas vezes", "fica o primeiro registro"),
@@ -38,6 +42,12 @@ class Resultados:
     @property
     def planos(self) -> dict[str, dict]:
         return self.json("malha")["planos"]
+
+    @property
+    def curva(self) -> pd.DataFrame:
+        """Os pontos da curva, sem os que repetem o prazo do anterior."""
+        t = self.tabela("curva").sort_values("prazo_medio")
+        return t[t["prazo_medio"].diff().fillna(1) > 0.02]
 
     def nome(self, local: str) -> str:
         """O nome de um CD, hub ou loja a partir do código."""
@@ -67,10 +77,14 @@ def preencher(texto: str, r: Resultados) -> str:
     return MARCADOR.sub(lambda m: f"{m[1]}{BLOCOS[m[2]](r).strip()}\n{m[4]}", texto)
 
 
-def tabela(cabecalho: list[str], linhas: list[list], textos: int = 1) -> str:
-    """Tabela em Markdown. As `textos` primeiras colunas ficam à esquerda; os números, à direita."""
-    marcas = ["---" if n < textos else "---:" for n in range(len(cabecalho))]
-    return "\n".join(f"| {' | '.join(map(str, x))} |" for x in (cabecalho, marcas, *linhas))
+def tabela(cabecalho: list[str], linhas: list[list]) -> str:
+    """Tabela em Markdown. Coluna só com números fica à direita; a primeira nunca fica."""
+    linhas = [[str(celula) for celula in linha] for linha in linhas]
+    marcas = ["---"] + [
+        "---:" if all(NUMERO.match(linha[n]) for linha in linhas) else "---"
+        for n in range(1, len(cabecalho))
+    ]
+    return "\n".join(f"| {' | '.join(x)} |" for x in (cabecalho, marcas, *linhas))
 
 
 def com_sinal(texto: str) -> str:
@@ -99,20 +113,23 @@ def resumo(r: Resultados) -> str:
         for caso in ("normal", "demanda_acima")
         for p in ("hoje", "completa")
     }
-    return f"""
-- **{e.porcento(menos)} mais barata que a de hoje, com o mesmo prazo.** A malha proposta custa
-  {e.milhoes(nova["custo"])} por semana, contra {e.milhoes(hoje["custo"])}. O prazo médio
-  planejado é de {e.dias(nova["prazo_medio"])}, contra {e.dias(hoje["prazo_medio"])}.
-- **{f"{abertos} hubs" if abertos else "Nenhum hub"}.** Quando cada viagem atende uma loja só,
-  abrir hubs economiza {e.porcento(uma["parte"])}. Quando pode atender até {lojas_por_viagem},
-  nenhuma malha com hubs economiza mais que {e.porcento(varias["parte_maxima"], 1)}.
-- **Decidir tudo junto vale {e.porcento(junto)}.** Escolher os hubs primeiro e o resto depois leva
-  a {e.milhoes(antes["custo"])} por semana.
-- **O preço é ter menos folga.** Na simulação do dia a dia, {otif["normal", "completa"]} dos pedidos
-  chegam inteiros e no prazo, contra {otif["normal", "hoje"]} na malha de hoje. Se a demanda vier
-  10% acima do plano, são {otif["demanda_acima", "completa"]}, contra
-  {otif["demanda_acima", "hoje"]}.
-"""
+    itens = [
+        f"**{e.porcento(menos)} mais barata que a de hoje, com o mesmo prazo.** A malha proposta "
+        f"custa {e.milhoes(nova['custo'])} por semana, contra {e.milhoes(hoje['custo'])}. O prazo "
+        f"médio planejado é de {e.dias(nova['prazo_medio'])}, contra "
+        f"{e.dias(hoje['prazo_medio'])}.",
+        f"**{f'{abertos} hubs' if abertos else 'Nenhum hub'}.** Quando cada viagem atende uma loja "
+        f"só, abrir hubs economiza {e.porcento(uma['parte'])}. Quando pode atender até "
+        f"{lojas_por_viagem}, nenhuma malha com hubs economiza mais que "
+        f"{e.porcento(varias['parte_maxima'], 1)}.",
+        f"**Decidir tudo junto vale {e.porcento(junto)}.** Escolher os hubs primeiro e o resto "
+        f"depois leva a {e.milhoes(antes['custo'])} por semana.",
+        f"**O preço é ter menos folga.** Na simulação do dia a dia, {otif['normal', 'completa']} "
+        f"dos pedidos chegam inteiros e no prazo, contra {otif['normal', 'hoje']} na malha de "
+        f"hoje. Se a demanda vier 10% acima do plano, são {otif['demanda_acima', 'completa']}, "
+        f"contra {otif['demanda_acima', 'hoje']}.",
+    ]
+    return "\n".join(f"- {item}" for item in itens)
 
 
 @bloco
@@ -181,6 +198,17 @@ def frota(r: Resultados) -> str:
 
 
 @bloco
+def linhas_da_proposta(r: Resultados) -> str:
+    t, hoje = r.tabela("linhas"), r.json("diagnostico")["fluxos"]["trechos"]
+    quantas = t["paradas"].value_counts().sort_index()
+    partes = [f"{n} param em {x} loja{'s' * (x > 1)}" for x, n in quantas.items()]
+    return (
+        f"A proposta tem {len(t)} linhas, contra {hoje} hoje: {e.lista(partes)}. A mais longa "
+        f"roda {e.numero(t['km_ida'].max())} km até a última parada."
+    )
+
+
+@bloco
 def por_cd(r: Resultados) -> str:
     cds = sorted(r.json("malha")["por_cd"].values(), key=lambda x: x["novo"] - x["hoje"])
     linhas = [
@@ -223,6 +251,39 @@ def operacao(r: Resultados) -> str:
 
 
 @bloco
+def veiculos(r: Resultados) -> str:
+    linhas = [
+        [
+            v.nome,
+            e.numero(v.carga_t, 1),
+            e.numero(v.volume_m3),
+            e.reais(v.ccd, 2),
+            e.reais(v.cc),
+            "sim" if v.na_loja else "não",
+        ]
+        for v in montar(r.cfg).veiculos.values()
+    ]
+    cabecalho = ["Veículo", "Carga (t)", "Volume (m³)", "Por km", "Por viagem", "Entra em loja"]
+    return tabela(cabecalho, linhas)
+
+
+@bloco
+def familias(r: Resultados) -> str:
+    cds = r.cfg["cds"].values()
+    linhas = [
+        [
+            f["nome"],
+            f["unidade"],
+            e.numero(f["peso_t"], 2),
+            e.numero(f["volume_m3"], 2),
+            e.lista([c["nome"].removeprefix("CD ") for c in cds if familia in c["familias"]]),
+        ]
+        for familia, f in r.cfg["familias"].items()
+    ]
+    return tabela(["Família", "Unidade", "Peso (t)", "Volume (m³)", "CDs que têm"], linhas)
+
+
+@bloco
 def limpeza(r: Resultados) -> str:
     postos, x = r.json("dados")["erros_inseridos"], r.json("diagnostico")["limpeza"]
     linhas = [
@@ -232,7 +293,7 @@ def limpeza(r: Resultados) -> str:
     linhas.append(["**Total**", "", e.numero(x["inseridos"]), e.numero(x["achados"])])
     vezes = r.json("diagnostico")["totais"]["peso_sem_limpar_sobre_certo"]
     return (
-        tabela(["Erro", "O que a limpeza faz", "Inseridos", "Achados"], linhas, textos=2)
+        tabela(["Erro", "O que a limpeza faz", "Inseridos", "Achados"], linhas)
         + f"\n\nSem a limpeza, a soma do peso daria {e.numero(vezes, 1)} vezes o valor certo, "
         "quase tudo por causa das remessas registradas em quilos."
     )
@@ -348,16 +409,19 @@ def localizacao(r: Resultados) -> str:
 
 @bloco
 def cargas(r: Resultados) -> str:
-    x = r.json("cargas")
+    x, t = r.json("cargas"), r.tabela("cargas")
+    errou, um = t["frete_heuristica"] > t["frete_exato"] + 0.01, t["veiculos_exato"] == 1
     linhas = [
         [e.PLANOS[p], c["linhas"], c["cabem_no_dia"], c["cabem_na_semana"]]
         for p, c in x["em_paletes"].items()
     ]
     return (
         f"Foram {x['casos']} cargas, as da semana {x['semana']} do histórico. A heurística acertou "
-        f"o ótimo em {x['heuristica_igual']} delas e custou, em média, "
-        f"{e.porcento(x['heuristica_acima'], 1)} a mais. No pior caso, "
+        f"o ótimo em {x['heuristica_igual']} delas. No total, gastou "
+        f"{e.porcento(x['heuristica_acima'], 1)} a mais de frete; no pior caso, "
         f"{e.porcento(x['heuristica_pior_caso'])}.\n\n"
+        f"Os erros por tamanho: {(errou & um).sum()} nas {um.sum()} cargas que cabem em um "
+        f"veículo e {(errou & ~um).sum()} nas {(~um).sum()} que pedem dois ou mais.\n\n"
         "Os planos cabem em paletes inteiros:\n\n"
         + tabela(["Malha", "Linhas", "Cabem no pior dia", "Cabem na semana"], linhas)
     )
@@ -402,16 +466,24 @@ def curva(r: Resultados) -> str:
 @bloco
 def prazo(r: Resultados) -> str:
     t, hoje, final = r.tabela("curva"), r.planos["hoje"], r.planos["completa"]
-    curto = t.iloc[0]
-    # O ponto mais perto da proposta que tira ao menos 0,3 dia.
-    perto = t[t["prazo_medio"] <= final["prazo_medio"] - 0.3].tail(1).squeeze()
+    rapido = t.iloc[0]
+    # O ponto mais perto da proposta que tira ao menos 0,3 dia; se não houver, o mais rápido.
+    antes = t[t["prazo_medio"] <= final["prazo_medio"] - 0.3]
+    perto = antes.iloc[-1] if len(antes) else rapido
     ganho = final["prazo_medio"] - perto["prazo_medio"]
-    return (
+    frases = [
         f"Tirar {e.dias(ganho, 2)} do prazo médio custa {e.mil(perto['custo'] - final['custo'])} "
-        f"por semana ({variacao(final['custo'], perto['custo'], 1)}). Daí para baixo o preço sobe "
-        f"rápido: entregar em {e.dias(curto['prazo_medio'])} custa {e.milhoes(curto['custo'])}. "
+        f"por semana ({variacao(final['custo'], perto['custo'], 1)})."
+    ]
+    if len(antes) > 1:
+        frases.append(
+            f"Daí para baixo o preço sobe rápido: entregar em {e.dias(rapido['prazo_medio'])} "
+            f"custa {e.milhoes(rapido['custo'])}."
+        )
+    frases.append(
         f"Hoje se gastam {e.milhoes(hoje['custo'])} para entregar em {e.dias(hoje['prazo_medio'])}."
     )
+    return " ".join(frases)
 
 
 @bloco
@@ -422,8 +494,9 @@ def hub(r: Resultados) -> str:
     for n in lojas_por_viagem:
         celulas = [t.loc[(n, c)] for c in custos_do_hub]
         faixas = [f"{e.porcento(c.parte, 1)} a {e.porcento(c.parte_maxima, 1)}" for c in celulas]
-        linhas.append(["1 loja por viagem" if n == 1 else f"até {n} lojas", *faixas])
-    return tabela(["Economia dos hubs", *(f"Hub a {e.mil(c)}" for c in custos_do_hub)], linhas)
+        linhas.append(["uma" if n == 1 else f"até {n}", *faixas])
+    colunas = [f"Hub a {e.mil(c)} por semana" for c in custos_do_hub]
+    return tabela(["Lojas por viagem", *colunas], linhas)
 
 
 @bloco
@@ -550,11 +623,13 @@ def provas(r: Resultados) -> str:
             e.numero(cmt1["achado"], 2),
         ],
     ]
-    return tabela(["Método", "Prova", "Resposta certa", "Obtido"], linhas, textos=2)
+    return tabela(["Método", "Prova", "Resposta certa", "Obtido"], linhas)
 
 
 @bloco
 def execucao(r: Resultados) -> str:
+    if not (r.cfg.resultados / "execucao.json").exists():
+        return "Tempo e memória ainda não medidos: quem mede é `malha tudo`."
     x = r.json("execucao")
     linhas = [
         [f"`{etapa}`", e.numero(m["segundos"]), e.numero(m["pico_mb"])]

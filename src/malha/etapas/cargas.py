@@ -31,6 +31,7 @@ def executar(cfg: Config) -> None:
     planos = [(inst, ler_plano(cfg, nome)) for nome in PLANOS]
     inteiros = dict(zip(PLANOS, em_paralelo(_em_paletes, planos, processos), strict=True))
     acima = cargas["frete_heuristica"] / cargas["frete_exato"] - 1
+    no_total = cargas["frete_heuristica"].sum() / cargas["frete_exato"].sum() - 1
     gravar(
         cfg,
         "cargas",
@@ -40,7 +41,7 @@ def executar(cfg: Config) -> None:
             "frete_exato": cargas["frete_exato"].sum(),
             "frete_heuristica": cargas["frete_heuristica"].sum(),
             "limite_inferior": cargas["limite_inferior"].sum(),
-            "heuristica_acima": cargas["frete_heuristica"].sum() / cargas["frete_exato"].sum() - 1,
+            "heuristica_acima": no_total,
             "heuristica_pior_caso": acima.max(),
             "heuristica_igual": (acima < 1e-9).sum(),
             "veiculos_exato": cargas["veiculos_exato"].sum(),
@@ -48,7 +49,7 @@ def executar(cfg: Config) -> None:
             "em_paletes": inteiros,
         },
     )
-    print(f"{len(cargas)} cargas; heurística {acima.mean():.1%} acima do exato, em média")
+    print(f"{len(cargas)} cargas; a heurística gasta {no_total:.1%} a mais que o exato")
     for nome, r in inteiros.items():
         print(f"{nome}: de {r['linhas']} linhas, {r['cabem_no_dia']} no pior dia", end="")
         print(f" e {r['cabem_na_semana']} na semana cabem em paletes inteiros")

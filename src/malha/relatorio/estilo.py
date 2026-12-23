@@ -37,7 +37,7 @@ TINTA_2 = "#666666"  # eixos, legendas e notas
 GRADE = "#e7e7e7"
 EIXO = "#c2c2c2"
 FUNDO = "#ffffff"
-TERRA = "#f2f2f2"  # os estados, no mapa
+TERRA = "#ececec"  # os estados, no mapa
 DESTAQUE = "#257de0"  # a malha proposta
 NEUTRO = "#8c8c8c"  # a de hoje e as intermediárias
 ALERTA = "#f47230"
@@ -69,7 +69,7 @@ def porcento(fracao: float, casas: int = 0) -> str:
 
 
 def dias(valor: float, casas: int = 1) -> str:
-    return f"{numero(valor, casas)} dias"
+    return f"{numero(valor, casas)} {'dias' if abs(valor) >= 2 else 'dia'}"
 
 
 def lista(itens: list[str]) -> str:

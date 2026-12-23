@@ -17,6 +17,7 @@ from malha.config import Config
 from malha.dominio import montar, paradas
 from malha.etapas.comum import ler, ler_plano, ler_tabela
 from malha.relatorio import estilo as e
+from malha.relatorio.blocos import Resultados
 
 LARGURA = 9.0  # polegadas; a 180 dpi, 1620 px, o dobro do que o GitHub mostra
 ESTILO = {
@@ -80,7 +81,7 @@ def passos(cfg: Config) -> Figure:
     ]
     _barras_deitadas(eixo, [e.PLANOS[p] for p in e.PASSOS], notas)
     eixo.set_xlim(0, max(custos) * 1.16)
-    figura.suptitle("Custo da malha por semana, em cada passo", x=0.01, ha="left", weight="bold")
+    figura.suptitle("Custo da malha por semana, em cada passo", x=0.005, ha="left", weight="bold")
     return figura
 
 
@@ -119,14 +120,16 @@ def quando_vale_o_hub(cfg: Config) -> Figure:
         alignment="left",
     )
     figura.suptitle(
-        "Quanto os hubs economizam sobre a melhor malha sem hub", x=0.01, ha="left", weight="bold"
+        "Quanto os hubs economizam sobre a melhor malha sem hub", x=0.005, ha="left", weight="bold"
     )
+    leitura = "Coluna e número: a economia encontrada. Traço: nenhuma malha com hubs passa daí."
+    eixo.set_title(leitura, loc="left", fontsize=10, color=e.TINTA_2, weight="normal", pad=10)
     return figura
 
 
 def curva(cfg: Config) -> Figure:
     """O custo mínimo para cada prazo médio, com a malha de hoje para comparar."""
-    t = ler_tabela(cfg, "curva").drop_duplicates("prazo_medio").sort_values("prazo_medio")
+    t = Resultados(cfg).curva
     hoje = ler(cfg, "malha")["planos"]["hoje"]
     figura, eixo = _figura(4.2)
     x, y = t["prazo_medio"].to_numpy(), t["custo"].to_numpy() / 1e6
@@ -135,9 +138,10 @@ def curva(cfg: Config) -> Figure:
     eixo.scatter(x, y, s=70, color=e.DESTAQUE, edgecolor=e.FUNDO, linewidth=2, zorder=3)
     ponto = (hoje["prazo_medio"], hoje["custo"] / 1e6)
     eixo.scatter(*ponto, s=90, color=e.NEUTRO, edgecolor=e.FUNDO, linewidth=2, zorder=3)
-    nota = {"textcoords": "offset points", "fontsize": 9.5}
+    fundo = {"facecolor": e.FUNDO, "edgecolor": "none", "pad": 1.5}  # tapa a linha da grade
+    nota = {"textcoords": "offset points", "fontsize": 9.5, "bbox": fundo}
     eixo.annotate("Hoje", ponto, xytext=(0, 9), ha="center", **nota)
-    eixo.annotate(e.milhoes(1e6 * y[0]), (x[0], y[0]), xytext=(10, 2), **nota)
+    eixo.annotate(e.milhoes(1e6 * y[0]), (x[0], y[0]), xytext=(11, 0), va="center", **nota)
     eixo.annotate(
         f"Proposta\n{e.milhoes(1e6 * y[-1])}",
         (x[-1], y[-1]),
