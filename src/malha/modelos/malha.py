@@ -228,11 +228,18 @@ class ModeloDaMalha:
         prazo_medio: float | None = None,
         preco_do_dia: float = 0.0,
         maximo_de_hubs: int | None = None,
+        abertos: Iterable[str] = (),
         partida: bool = False,
         **opcoes,
     ) -> Plano:
-        """`prazo_medio` limita os dias; `preco_do_dia` cobra R$ por tonelada e dia de prazo."""
+        """`prazo_medio` limita os dias; `preco_do_dia` cobra R$ por tonelada e dia de prazo.
+
+        `abertos` são hubs já decididos: ficam abertos, valendo a pena ou não.
+        """
         m = self.m
+        m.abre.unfix()
+        for h in abertos:
+            m.abre[h].fix(1)
         m.teto_do_prazo.set_value(1e9 if prazo_medio is None else prazo_medio * self.toneladas)
         m.preco_do_prazo.set_value(preco_do_dia)
         m.teto_de_hubs.set_value(
@@ -279,3 +286,9 @@ class ModeloDaMalha:
             hubs=[h for h in self.hubs if m.abre[h].value > 0.5],
             solucao=solucao,
         ).sem_zeros()
+
+
+def otimizar(inst: Instancia, nome: str, opcoes: dict) -> Plano:
+    """Monta e resolve de uma vez: é o que roda em cada processo. `hubs` são os candidatos."""
+    opcoes = dict(opcoes)
+    return ModeloDaMalha(inst, opcoes.pop("hubs", None)).resolver(nome, **opcoes)

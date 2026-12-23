@@ -16,6 +16,7 @@ RESULTADOS = (
     "matriz_od",
     "matriz_od_uf",
     "indicadores_semana",
+    "indicadores_ano",
     "fluxos_ruins",
     "consolidacao",
     "gargalos",

@@ -25,9 +25,12 @@ def raiz_do_projeto() -> Path:
 
 
 def _por_cima(base: dict[str, Any], troca: dict[str, Any]) -> dict[str, Any]:
-    """`base` com os valores de `troca`, seção por seção."""
+    """`base` com os valores de `troca`, seção por seção. Um valor vazio tira a chave."""
     novo = dict(base)
     for chave, valor in troca.items():
+        if valor is None:
+            novo.pop(chave, None)
+            continue
         antes = base.get(chave)
         novo[chave] = _por_cima(antes, valor) if isinstance(antes, dict) else valor
     return novo

@@ -52,3 +52,24 @@ select
 from viagens_da_semana v
 left join entregas_da_semana e using (semana)
 order by semana;
+
+-- O ano inteiro em uma linha.
+create or replace table indicadores_ano as
+with das_viagens as (
+    select
+        count(*) / any_value(semanas) as viagens_por_semana,
+        sum(frete_rs) / any_value(semanas) as custo_por_semana,
+        sum(peso_t) / any_value(semanas) as t_por_semana,
+        sum(frete_rs) / sum(peso_t) as custo_por_t,
+        avg(frete_rs) as custo_por_viagem,
+        avg(ocupacao) as ocupacao,
+        sum(km * volta_vazia::int) / sum(km * (1 + volta_vazia::int)) as km_vazio,
+        sum(frete_do_vazio) / any_value(semanas) as frete_do_vazio_por_semana,
+        avg(avulsa::int) as parte_avulsa
+    from viagens_medidas
+),
+das_entregas as (
+    select sum(dias * peso_t) / sum(peso_t) as prazo_medio, avg(otif::int) as otif
+    from entregas
+)
+select * from das_viagens cross join das_entregas;

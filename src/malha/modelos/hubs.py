@@ -11,7 +11,12 @@ from pathlib import Path
 import numpy as np
 import pyomo.environ as pyo
 
+from malha.dominio import Instancia
+from malha.modelos.diretas import veiculo_certo
+from malha.modelos.padroes import Frotas, gerar
 from malha.modelos.solver import novo_solver, resolver
+from malha.modelos.transporte import frete_por_t
+from malha.plano import trechos
 
 FOLGA = 1e-6
 
@@ -59,6 +64,50 @@ def otimos_orlib(caminho: Path) -> dict[str, float]:
         if len(campos) == 2 and campos[0].startswith("cap"):
             otimos[campos[0]] = float(campos[1])
     return otimos
+
+
+def da_malha(inst: Instancia) -> Localizacao:
+    """A nossa rede: as instalações são os hubs candidatos e, por último, a entrega direta.
+
+    Pelo hub, a loja paga a carga até ele em veículo cheio, o manuseio e a frota mais barata do hub
+    até ela. Direto, paga o que custa hoje com o veículo certo, sem custo fixo nem limite. O modelo
+    não vê prazo, nem que cada viagem até o hub é inteira: isso fica para o modelo integrado.
+    """
+    familias = tuple(inst.familias)
+    frotas = Frotas(inst)
+    frequencias = tuple(inst.cfg["servico"]["frequencias"])
+    peso = inst.demanda.sum(axis=1).to_numpy()
+    t = trechos(inst, veiculo_certo(inst))
+    sem_hub = t.groupby("destino")["frete"].sum().reindex(inst.lojas).to_numpy()
+    custo = np.empty((len(inst.lojas), len(inst.hubs) + 1))
+    custo[:, -1] = sem_hub
+    for j, hub in enumerate(inst.hubs):
+        ate_o_hub = {
+            f: min(
+                frete_por_t(inst, cd, hub, f, v.id)
+                for cd in inst.cds
+                if f in inst.estoque[cd]
+                for v in inst.veiculos.values()
+                if v.longo or not inst.familias[f].longo
+            )
+            for f in familias
+        }
+        for i, loja in enumerate(inst.lojas):
+            if inst.km(hub, loja) > inst.cfg["limites"]["raio_do_hub_km"]:
+                custo[i, j] = 10 * sem_hub[i]  # nunca compensa
+                continue
+            completos = gerar(inst, frotas, hub, loja, familias, frequencias)
+            entrega = min(p.frete for p in completos if len(p.familias) == len(familias))
+            entrada = sum(ate_o_hub[f] * inst.demanda.at[loja, f] for f in familias)
+            custo[i, j] = entrada + entrega + inst.cfg["custos"]["hub_manuseio_t"] * peso[i]
+    n = len(inst.hubs)
+    return Localizacao(
+        nome="malha",
+        fixo=np.array([inst.cfg["custos"]["hub_fixo_semana"]] * n + [0.0], dtype=float),
+        capacidade=np.array([inst.cfg["limites"]["capacidade_hub_t"]] * n + [peso.sum()]),
+        demanda=peso,
+        custo=custo,
+    )
 
 
 def direto(p: Localizacao, **opcoes) -> Solucao:

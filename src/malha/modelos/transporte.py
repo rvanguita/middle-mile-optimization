@@ -16,6 +16,28 @@ from malha.modelos.solver import novo_solver
 
 Destino = Hashable
 
+# Exemplo da P&T Company, de Hillier e Lieberman (Introduction to Operations Research): caminhões de
+# conservas de três fábricas para quatro armazéns, em dólares por carga. O ótimo é 152.535.
+EXEMPLO_PT = (
+    {"Bellingham": 75.0, "Eugene": 125.0, "Albert Lea": 100.0},
+    {"Sacramento": 80.0, "Salt Lake City": 65.0, "Rapid City": 70.0, "Albuquerque": 85.0},
+    {
+        ("Bellingham", "Sacramento"): 464.0,
+        ("Bellingham", "Salt Lake City"): 513.0,
+        ("Bellingham", "Rapid City"): 654.0,
+        ("Bellingham", "Albuquerque"): 867.0,
+        ("Eugene", "Sacramento"): 352.0,
+        ("Eugene", "Salt Lake City"): 416.0,
+        ("Eugene", "Rapid City"): 690.0,
+        ("Eugene", "Albuquerque"): 791.0,
+        ("Albert Lea", "Sacramento"): 995.0,
+        ("Albert Lea", "Salt Lake City"): 682.0,
+        ("Albert Lea", "Rapid City"): 388.0,
+        ("Albert Lea", "Albuquerque"): 685.0,
+    },
+)
+OTIMO_PT = 152_535.0
+
 
 @dataclass(frozen=True)
 class Transporte:
