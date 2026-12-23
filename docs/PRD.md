@@ -1,8 +1,9 @@
 # PRD — middle-mile-optimization
 
-**Versão:** 0.1 · **Data:** 2026-12-23 · **Status:** especificação
+**Versão:** 1.0 · **Data:** 2026-12-23 · **Status:** implementado
 
-Resumo no [README](../README.md) · desenho técnico e formulação no [SDD](SDD.md).
+Resumo no [README](../README.md) · desenho técnico e formulação no [SDD](SDD.md) · resultados no
+[estudo](estudo.md).
 
 ## 1. Contexto e problema
 
@@ -19,8 +20,8 @@ Existem quatro saídas, e todas mexem umas nas outras:
 O hub enche o veículo e baixa o frete, mas cobra aluguel, manuseio e tempo. Decidir uma coisa de cada
 vez deixa dinheiro na mesa ou piora o prazo sem ninguém ver.
 
-**As perguntas de negócio:** quais hubs abrir, o que passa por eles, com que veículos e quantas vezes
-por semana? E quanto custa cada dia de prazo?
+**As perguntas de negócio:** vale abrir hubs? O que passa por eles, em que veículos, em que rotas e quantas
+vezes por semana? E quanto custa cada dia de prazo?
 
 **No portfólio.** Programação inteira mista está nas competências declaradas sem projeto público que a
 prove. Este projeto cobre essa lacuna e a de logística: localização de hubs, consolidação de carga,
@@ -30,7 +31,7 @@ roteirização e simulação.
 
 - **O1.** Um diagnóstico da malha atual em SQL: onde se gasta, quais fluxos são ruins e o que dá para
   consolidar.
-- **O2.** Um modelo integrado que decide hubs, fluxos, veículos, frequência e prazo juntos, com a
+- **O2.** Um modelo integrado que decide hubs, fluxos, veículos, rotas, frequência e prazo juntos, com a
   distância até o ótimo publicada ao lado do resultado.
 - **O3.** A curva custo × prazo, para a decisão ser tomada com os dois números à vista.
 - **O4.** Uma simulação que mostre se a malha escolhida aguenta demanda variável, atraso, falta de
@@ -44,18 +45,19 @@ roteirização e simulação.
 | Q1 | Onde a malha atual perde dinheiro? | `diagnostico` |
 | Q2 | De qual CD deve sair cada produto, e quanto vale mais capacidade em cada CD? | `transporte` |
 | Q3 | Quais hubs abrir, olhando só localização e capacidade? | `hubs` |
-| Q4 | Quais hubs, fluxos, veículos e frequências dão o menor custo para um prazo dado? | `malha` |
+| Q4 | Quais hubs, fluxos, veículos, rotas e frequências dão o menor custo para um prazo dado? | `malha` |
 | Q5 | As cargas do plano cabem nos veículos quando o palete é inteiro? | `cargas` |
-| Q6 | Quando compensa entregar em mais de uma loja por viagem? | `rotas` |
-| Q7 | Quanto custa um dia a menos de prazo, e o que muda se o frete, a demanda ou o hub mudarem? | `cenarios` |
-| Q8 | A malha otimizada aguenta a variação do dia a dia? | `cenarios` |
+| Q6 | O que muda quando uma viagem pode atender mais de uma loja? | `malha` e `rotas` |
+| Q7 | Quando um hub vale a pena? | `cenarios` |
+| Q8 | Quanto custa um dia a menos de prazo, e o que muda se o frete ou a demanda mudarem? | `cenarios` |
+| Q9 | A malha otimizada aguenta a variação do dia a dia? | `cenarios` |
 
 ## 4. Público
 
 - **Recrutador ou líder técnico** de otimização, ciência de dados ou engenharia logística. Quer ver a
   formulação, a prova de que ela está certa e o que ela não cobre.
-- **Gerente de malha (personagem).** Quer saber quais hubs abrir, em que ordem, quanto economiza e o
-  que acontece com o prazo.
+- **Gerente de malha (personagem).** Quer saber se abre hubs, quais, quanto economiza e o que acontece com
+  o prazo.
 - **Analista de transportes (personagem).** Quer rodar outro cenário trocando valores num arquivo.
 
 ## 5. Escopo
@@ -87,14 +89,16 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 - **RF-07** [completa] Decomposição de Benders para o mesmo problema, com o mesmo ótimo.
 - **RF-08** [mínima] Empacotamento de paletes por peso, volume e compatibilidade: exato e heurística.
 - **RF-09** [mínima] Roteirização com frota heterogênea, conferida numa instância publicada.
-- **RF-10** [mínima] Modelo integrado, com o ganho separado por passo: veículo certo, malha direta
-  revista, hubs e rotas.
+- **RF-10** [mínima] Modelo integrado, com o ganho separado por passo: veículo certo, CD e frequência
+  revistos, hubs com uma loja por viagem e, por fim, tudo decidido junto, com rotas.
 - **RF-11** [mínima] Conferidor que recalcula custo, prazo e restrições de cada plano sem usar o modelo.
-- **RF-12** [completa] Curva custo × prazo e ordem de abertura dos hubs.
-- **RF-13** [completa] Sensibilidade a frete, demanda, custo do hub, retorno vazio e capacidade.
+- **RF-12** [completa] Curva custo × prazo, e a economia dos hubs conforme o custo fixo deles e o número de
+  lojas por viagem.
+- **RF-13** [completa] Sensibilidade a frete, demanda, retorno vazio, capacidade, custo da parada, acesso da
+  carreta à loja e folga de projeto.
 - **RF-14** [completa] Simulação da malha atual e da otimizada com os mesmos sorteios e intervalo de
   confiança.
-- **RF-15** [completa] Painel com o mapa das duas malhas, a curva, a sensibilidade e a simulação.
+- **RF-15** [completa] Painel com o mapa de cada malha, a curva, os hubs, a sensibilidade e a simulação.
 - **RF-16** [completa] Modelo estrela em CSV, pronto para o Power BI.
 - **RF-17** [completa] `docs/estudo.md`: os sete exercícios (dados, formulação, estratégia,
   implementação, resultado e leitura gerencial) e a recomendação final.
@@ -121,8 +125,10 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 3. O problema de transporte reproduz o exemplo P&T de Hillier e Lieberman (152.535).
 4. A localização de hubs reproduz os 37 ótimos publicados da OR-Library; Benders dá os mesmos valores.
 5. O roteirizador chega ao ótimo publicado da CMT1 (524,61).
-6. Num caso pequeno, o modelo integrado dá o mesmo ótimo da formulação direta.
-7. Sem variabilidade, a simulação repete o custo e o prazo do modelo.
+6. Num caso pequeno, o modelo integrado dá o mesmo ótimo de outra formulação, e a geração de colunas dá o
+   mesmo limite inferior da enumeração de todas as rotas.
+7. Sem variabilidade, a simulação repete o plano: o mesmo custo (com hubs, a menos de 0,5%) e menos de 0,1
+   dia de diferença no prazo médio.
 8. O conferidor aprova todos os planos publicados.
 9. A CI passa: estilo, testes, imagem e a versão reduzida.
 
@@ -155,6 +161,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
   veículo, então a frota é dimensionada sem ser cobrada de novo.
 - **Combinações acima de 57 t** exigem autorização especial de trânsito; por isso o rodotrem tem frota
   limitada e só anda entre CD e hub.
+- **Acesso à loja:** toda loja recebe carreta. É a hipótese que mais pesa na decisão sobre os hubs, e a
+  sensibilidade testa o contrário.
 - **Horizonte:** uma semana média, repetida. A variação entra na simulação.
 
 ## 11. Riscos e ameaças à validade
@@ -162,7 +170,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 | Risco | Efeito | Controle |
 | --- | --- | --- |
 | Malha atual inventada | ganho inflado | ganho por passo e comparação com a melhor malha direta |
-| Economia que só piora o prazo | conclusão errada | resultado principal é a curva custo × prazo |
+| Economia que só piora o prazo | conclusão errada | a proposta mantém o prazo médio de hoje, e a curva mostra o custo dos outros prazos |
+| Loja que não recebe carreta | os hubs voltam a compensar | caso próprio na sensibilidade; a condição vai junto da conclusão |
 | Modelo certo no papel e errado no código | número falso | casos de resposta conhecida e conferidor independente |
 | Média que não aguenta a variação | plano inviável na prática | folga de projeto e simulação |
 | Solver parado longe do ótimo | comparação injusta | *gap* publicado e testes de coerência entre cenários |
@@ -194,3 +203,13 @@ painel, estudo escrito e tabelas prontas para o Power BI.
   mesmo tempo (SDD, seção 13).
 - **Frequência mínima e prazo entram no modelo.** Sem eles, o protótipo "economizava" atrasando a
   entrega.
+
+## 15. O que mudou em relação à especificação
+
+- **As rotas entraram no modelo integrado.** A especificação previa roteirizar a malha pronta. Feito assim,
+  o resultado se inverteu: a malha com hubs, que era a mais barata, passou a ser a mais cara. Decidir hubs
+  sem olhar as rotas levava à escolha errada.
+- **A ordem de abertura dos hubs saiu.** A melhor malha não abre nenhum, então a pergunta útil passou a ser
+  quando um hub vale a pena (RF-12).
+- **Os pontos da curva são resolvidos separados,** e não um a partir do outro.
+- **As distâncias são as do caminho mais curto** entre as cidades usadas. A fonte traz o caminho mais rápido.

@@ -1,0 +1,14 @@
+[server]
+headless = true
+port = 8510
+
+[browser]
+serverAddress = "localhost" # sem isto, o Streamlit pergunta o IP da máquina a um site externo
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#257de0"

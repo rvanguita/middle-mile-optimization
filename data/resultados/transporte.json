@@ -1,0 +1,46 @@
+{
+  "exemplo_pt": {
+    "otimo_publicado": 152535.0,
+    "otimo": 152535.0,
+    "preco_da_oferta": {
+      "Bellingham": -0.0,
+      "Eugene": -97.0,
+      "Albert Lea": -182.0
+    }
+  },
+  "frete_cheio_hoje": 2300972.16847,
+  "frete_cheio_otimo": 2276677.58719,
+  "reducao": 0.010558,
+  "t_que_trocam_de_cd": 330.224037,
+  "lojas_que_trocam_de_cd": 15,
+  "cds": {
+    "cd_cajamar": {
+      "nome": "CD Cajamar",
+      "capacidade_t": 1850.0,
+      "t_hoje": 1691.758652,
+      "t_otimo": 1651.288461,
+      "valor_de_1_t": 0.0
+    },
+    "cd_contagem": {
+      "nome": "CD Contagem",
+      "capacidade_t": 1050.0,
+      "t_hoje": 1009.529809,
+      "t_otimo": 1050.0,
+      "valor_de_1_t": 11.22589
+    },
+    "cd_joinville": {
+      "nome": "CD Joinville",
+      "capacidade_t": 2700.0,
+      "t_hoje": 2456.589423,
+      "t_otimo": 2271.714423,
+      "valor_de_1_t": 0.0
+    },
+    "cd_simoes_filho": {
+      "nome": "CD Simões Filho",
+      "capacidade_t": 600.0,
+      "t_hoje": 224.348077,
+      "t_otimo": 409.223077,
+      "valor_de_1_t": 0.0
+    }
+  }
+}

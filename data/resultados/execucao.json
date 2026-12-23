@@ -1,0 +1,38 @@
+{
+  "segundos": 1191.70484,
+  "pico_mb": 1867.529297,
+  "etapas": {
+    "dados": {
+      "segundos": 5.355412,
+      "pico_mb": 216.538086
+    },
+    "diagnostico": {
+      "segundos": 5.995048,
+      "pico_mb": 316.710938
+    },
+    "transporte": {
+      "segundos": 3.963626,
+      "pico_mb": 125.780273
+    },
+    "hubs": {
+      "segundos": 26.931023,
+      "pico_mb": 1052.575195
+    },
+    "malha": {
+      "segundos": 120.98279,
+      "pico_mb": 1307.612305
+    },
+    "cargas": {
+      "segundos": 15.670526,
+      "pico_mb": 849.520508
+    },
+    "rotas": {
+      "segundos": 26.266145,
+      "pico_mb": 382.230469
+    },
+    "cenarios": {
+      "segundos": 986.54027,
+      "pico_mb": 1867.529297
+    }
+  }
+}

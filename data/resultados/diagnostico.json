@@ -1,0 +1,53 @@
+{
+  "limpeza": {
+    "inseridos": 2640,
+    "achados": 2640,
+    "a_mais": 0,
+    "por_erro": {
+      "datas_trocadas": 67,
+      "frete_zerado": 67,
+      "loja_pelo_nome": 511,
+      "peso_em_quilos": 315,
+      "remessa_duplicada": 525,
+      "remessa_sem_viagem": 105,
+      "volume_ausente": 1050
+    }
+  },
+  "totais": {
+    "frete_limpo_sobre_certo": 1.0,
+    "peso_limpo_sobre_certo": 0.998939,
+    "peso_sem_limpar_sobre_certo": 4.133639
+  },
+  "ano": {
+    "viagens_por_semana": 432.0,
+    "custo_por_semana": 4045699.130275,
+    "t_por_semana": 5348.370192,
+    "custo_por_t": 756.435883,
+    "custo_por_viagem": 9365.044283,
+    "ocupacao": 0.493278,
+    "km_vazio": 0.414383,
+    "frete_do_vazio_por_semana": 2227502.448731,
+    "parte_avulsa": 0.0,
+    "prazo_medio": 2.973533,
+    "otif": 0.996519
+  },
+  "fluxos": {
+    "trechos": 184,
+    "parte_do_frete_no_vazio": 0.550585,
+    "trechos_com_metade_do_vazio": 43
+  },
+  "consolidacao": {
+    "viagens_hoje": 432.0,
+    "viagens_cheias": 229.0,
+    "reducao": 0.469907
+  },
+  "gargalo": {
+    "origem": "cd_contagem",
+    "capacidade_t": 1050.0,
+    "t_media": 984.267925,
+    "t_maxima": 1176.55,
+    "uso_medio": 0.937398,
+    "uso_maximo": 1.120524,
+    "semanas_acima": 19
+  }
+}

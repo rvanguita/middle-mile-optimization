@@ -1,0 +1,56 @@
+plano,indicador,unidade,valor
+hoje,Custo por semana,R$,3996632.0630
+hoje,Custo por tonelada,R$,742.5612
+hoje,Frete por viagem,R$,9294.4932
+hoje,Viagens por semana,viagens,430.0000
+hoje,Quilômetros carregados por semana,km,330831.8000
+hoje,Quilômetros vazios,%,0.4118
+hoje,Ocupação média dos veículos,%,0.4974
+hoje,Lojas por viagem de entrega,lojas,1.0000
+hoje,Entregas por loja e semana,entregas,7.1667
+hoje,Prazo médio,dias,2.8863
+hoje,Prazo da pior entrega,dias,6.2228
+veiculo_certo,Custo por semana,R$,3504911.3119
+veiculo_certo,Custo por tonelada,R$,651.2011
+veiculo_certo,Frete por viagem,R$,8762.2783
+veiculo_certo,Viagens por semana,viagens,400.0000
+veiculo_certo,Quilômetros carregados por semana,km,312685.6000
+veiculo_certo,Quilômetros vazios,%,0.4118
+veiculo_certo,Ocupação média dos veículos,%,0.6343
+veiculo_certo,Lojas por viagem de entrega,lojas,1.0000
+veiculo_certo,Entregas por loja e semana,entregas,6.6667
+veiculo_certo,Prazo médio,dias,2.8863
+veiculo_certo,Prazo da pior entrega,dias,6.2228
+direta,Custo por semana,R$,3450708.2759
+direta,Custo por tonelada,R$,641.1303
+direta,Frete por viagem,R$,8939.6587
+direta,Viagens por semana,viagens,386.0000
+direta,Quilômetros carregados por semana,km,307074.0000
+direta,Quilômetros vazios,%,0.4118
+direta,Ocupação média dos veículos,%,0.6456
+direta,Lojas por viagem de entrega,lojas,1.0000
+direta,Entregas por loja e semana,entregas,6.4333
+direta,Prazo médio,dias,2.8491
+direta,Prazo da pior entrega,dias,6.2228
+hubs,Custo por semana,R$,2944368.5977
+hubs,Custo por tonelada,R$,547.0541
+hubs,Frete por viagem,R$,6180.8028
+hubs,Viagens por semana,viagens,430.0000
+hubs,Quilômetros carregados por semana,km,217678.0000
+hubs,Quilômetros vazios,%,0.4118
+hubs,Ocupação média dos veículos,%,0.6867
+hubs,Lojas por viagem de entrega,lojas,1.0000
+hubs,Entregas por loja e semana,entregas,6.4333
+hubs,Prazo médio,dias,2.8849
+hubs,Prazo da pior entrega,dias,7.9710
+completa,Custo por semana,R$,2361793.4384
+completa,Custo por tonelada,R$,438.8135
+completa,Frete por viagem,R$,10093.1344
+completa,Viagens por semana,viagens,234.0000
+completa,Quilômetros carregados por semana,km,189401.2000
+completa,Quilômetros vazios,%,0.3913
+completa,Ocupação média dos veículos,%,0.8281
+completa,Lojas por viagem de entrega,lojas,1.8376
+completa,Entregas por loja e semana,entregas,7.1667
+completa,Prazo médio,dias,2.8469
+completa,Prazo da pior entrega,dias,7.4010

@@ -1,0 +1,28 @@
+# Os arquivos gravados em data/ e docs/ ficam com o dono 1000:1000, o do primeiro usuário do Linux.
+# Se o seu for outro: MALHA_UID=$(id -u) MALHA_GID=$(id -g) docker compose run --rm malha tudo
+x-malha: &malha
+  build: .
+  image: middle-mile-optimization
+  user: "${MALHA_UID:-1000}:${MALHA_GID:-1000}"
+  mem_limit: 3g
+  memswap_limit: 3g # igual ao de cima: não usa swap
+  volumes:
+    - ./config.yaml:/projeto/config.yaml:ro
+    - ./data:/projeto/data
+    - ./docs:/projeto/docs
+    - ./README.md:/projeto/README.md
+
+services:
+  malha: # docker compose run --rm malha tudo
+    <<: *malha
+    network_mode: none
+
+  painel: # docker compose up painel
+    <<: *malha
+    entrypoint: [streamlit, run, src/malha/relatorio/painel.py]
+    command: []
+    ports: ["127.0.0.1:8510:8510"]
+
+  fontes: # docker compose run --rm fontes; o único que usa a internet
+    <<: *malha
+    command: [fontes]

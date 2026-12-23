@@ -1,0 +1,16 @@
+{
+  "nome": "completa",
+  "hubs": [],
+  "solucao": {
+    "objetivo": 2361793.438415,
+    "limite": 2341042.019329,
+    "gap": 0.008786,
+    "parou_no_tempo": false,
+    "custo": 2361793.438415,
+    "prazo_medio": 2.846948,
+    "rotas_criadas": 5647,
+    "rodadas": 21,
+    "custo_sem_hub": 2365662.613348,
+    "limite_sem_hub": 2346973.237246
+  }
+}

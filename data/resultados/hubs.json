@@ -1,0 +1,29 @@
+{
+  "orlib": {
+    "instancias": 37,
+    "direto_igual": 37,
+    "benders_igual": 37,
+    "iteracoes_mediana": 28.0
+  },
+  "malha": {
+    "custo_sem_hub": 3504911.311927,
+    "custo": 2874357.742255,
+    "custo_por_benders": 2874357.742255,
+    "iteracoes": 25,
+    "abertos": [
+      "hub_ribeirao_preto",
+      "hub_londrina",
+      "hub_duque_de_caxias",
+      "hub_feira_de_santana",
+      "hub_passo_fundo"
+    ],
+    "t_por_hub": {
+      "hub_ribeirao_preto": 973.951923,
+      "hub_londrina": 652.249036,
+      "hub_duque_de_caxias": 584.449039,
+      "hub_feira_de_santana": 348.694231,
+      "hub_passo_fundo": 558.540386,
+      "direto": 2264.341346
+    }
+  }
+}
