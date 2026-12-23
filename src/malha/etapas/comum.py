@@ -15,6 +15,8 @@ from malha.dominio import Instancia, montar
 from malha.plano import Plano, medir
 
 TABELAS_DO_PLANO = ("viagens", "cargas", "frequencia")
+# Uma solução que para pelo relógio pode mudar de uma rodada para outra; por isso fica registrado.
+COMO_PAROU = ("limite", "gap", "parou_no_tempo", "parou_no_tempo_sem_hub")
 
 
 def _simples(x: Any) -> Any:
@@ -75,6 +77,11 @@ def gravar_plano(cfg: Config, inst: Instancia, plano: Plano) -> dict[str, float]
     resumo = {"nome": plano.nome, "hubs": plano.hubs, "solucao": solucao}
     gravar(cfg, f"planos/{plano.nome}/plano", resumo)
     return medidas
+
+
+def do_solver(plano: Plano, *medidas: str) -> dict[str, float | bool]:
+    """O que o solver disse deste plano, entre as `medidas` pedidas. As contas prontas não têm."""
+    return {k: plano.solucao[k] for k in medidas if k in plano.solucao}
 
 
 def ler_plano(cfg: Config, nome: str) -> Plano:

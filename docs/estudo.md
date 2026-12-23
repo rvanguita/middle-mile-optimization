@@ -56,8 +56,8 @@ volta. Cada CD guarda só parte das famílias, então a mesma loja recebe de mai
 | Linha branca | palete | 0,35 | 2,10 | Cajamar |
 <!-- fim:familias -->
 
-O frete é o piso da ANTT: um valor por quilômetro e um por viagem, conforme o número de eixos. A carga
-útil é o limite de peso dos eixos menos a tara:
+O frete é o piso da ANTT, na tabela da Portaria SUROC 22, de 28/09/2026: um valor por quilômetro e um por
+viagem, conforme o número de eixos. A carga útil é o limite de peso dos eixos menos a tara:
 
 <!-- tabela:veiculos -->
 | Veículo | Carga (t) | Volume (m³) | Por km | Por viagem | Entra em loja |
@@ -122,6 +122,12 @@ A malha de hoje, depois da limpeza:
 | Prazo médio | 3,0 dias |
 | OTIF | 99,7% |
 <!-- fim:diagnostico -->
+
+A matriz origem–destino, em toneladas por semana. O detalhe por loja está em
+[`matriz_od.csv`](../data/resultados/matriz_od.csv):
+
+<!-- tabela:matriz_od -->
+<!-- fim:matriz_od -->
 
 <!-- tabela:fluxos -->
 De cada R$ 100 de frete, R$ 55 pagam espaço que vai vazio. Metade disso está em 43 dos 184 trechos. Os cinco piores, por semana:
@@ -375,7 +381,8 @@ perfeita, com ou sem hubs, não ficaria muito mais barata que esta.
   faltam e fila nas docas.
 
 **Estratégia.** Todas as malhas recebem os mesmos pedidos sorteados. Assim, a diferença entre elas não é
-sorte. Cada comparação traz o intervalo de 95%.
+sorte. A comparação da proposta com a malha de hoje traz o intervalo de 95%; os das outras médias estão em
+[`cenarios.json`](../data/resultados/cenarios.json).
 
 **Implementação.** [`cenarios.py`](../src/malha/etapas/cenarios.py) e o
 [simulador](../src/malha/cenarios/simulador.py), em SimPy. Sem sorteio, ele tem de repetir o plano, e é
@@ -444,6 +451,12 @@ O que acontece quando algo sai do previsto:
 | Tempo de estrada 2 vezes mais variável | R$ 4,00 mi | R$ 2,36 mi | 99,4% | 98,1% | 0,0 | 0,4 |
 <!-- fim:estresse -->
 
+<!-- tabela:hubs_na_demanda -->
+<!-- fim:hubs_na_demanda -->
+
+A malha com hubs só parece aguentar melhor a demanda extra porque promete prazos mais longos. Com a mesma
+promessa para todas, ela fica atrás da proposta.
+
 <!-- tabela:folga -->
 Planejar o veículo cheio até o limite parece 7,1% mais barato no plano. Na simulação, custa R$ 2,22 mi, contra R$ 2,36 mi do plano com folga, e o OTIF vai de 98,9% para 89,8%.
 <!-- fim:folga -->
@@ -452,13 +465,21 @@ Planejar o veículo cheio até o limite parece 7,1% mais barato no plano. Na sim
 Na malha com hubs, fechar o maior deles (Hub Ribeirão Preto) por uma semana leva o custo de R$ 2,95 mi para R$ 2,96 mi por semana, na semana da parada e na seguinte. O OTIF vai de 98,8% para 98,2%.
 <!-- fim:hub_parado -->
 
-**Leitura gerencial.** São três recados:
+A simulação não barra a carga que passa da capacidade de um CD. Ela só conta em que parte das semanas isso
+aconteceria. Como ela não tem a sazonalidade do histórico, os excessos aparecem menos que no exercício 1:
+
+<!-- tabela:capacidade -->
+<!-- fim:capacidade -->
+
+**Leitura gerencial.** São quatro recados:
 
 - tirar um terço de dia do prazo custa pouco, e tirar um dia inteiro devolve toda a economia;
 - a decisão sobre o hub depende mais da operação que do aluguel. As perguntas são se as lojas aceitam
   dividir viagem e se recebem carreta;
 - a malha proposta troca folga por economia. Falta de veículo e estrada incerta quase não a afetam;
-  demanda acima do plano afeta.
+  demanda acima do plano afeta;
+- o CD Contagem é o ponto fraco das duas malhas, e a proposta pede um pouco mais dele. Com demanda acima do
+  plano ele não daria conta, e o serviço seria pior do que a tabela mostra.
 
 # Parte 2: o projeto
 
@@ -574,7 +595,7 @@ A frota, contada pelo tempo de ciclo das viagens da semana:
 O piso da ANTT já inclui o custo fixo do veículo, então a frota menor não é uma economia a mais: ela já está
 no custo por semana.
 
-O prazo médio fica igual, mas não para cada loja:
+No plano, o prazo médio fica igual, mas não para cada loja:
 
 <!-- tabela:lojas -->
 Das 60 lojas, 23 passam a receber mais rápido (até 0,7 dia a menos), 7 ficam como estão e 30 esperam mais (até 0,9 dia a mais).
@@ -628,10 +649,14 @@ parada pelo dobro do preço nem a loja que só recebe a carreta de cinco eixos m
 - Estoque: receber de um CD em outros dias pode exigir mais estoque na loja.
 - Carga de retorno: a parte das viagens que volta cheia é um número só, igual em todos os trechos.
 - Diferença entre cidades no custo do hub, que aqui é o mesmo em todas.
+- Pico de carga num CD. O modelo respeita a capacidade na semana média, e a simulação não barra o que passa
+  dela.
 
 **O que a proposta piora**
 
 - Cerca de metade das lojas espera mais, e a pior entrega demora mais do que hoje.
+- O prazo médio, que no plano fica igual, sobe um pouco na simulação: com o veículo mais cheio, parte da carga
+  espera a saída seguinte.
 - Com menos folga, um aumento de demanda sem replanejamento vira atraso.
 - Uma viagem com três lojas depende das três: um atraso na primeira passa para as outras.
 
@@ -662,12 +687,14 @@ A ordem segue o risco: primeiro o que não muda nada para a loja.
    curva diz quanto isso custa.
 5. **Não encher o plano até o limite.** A folga de projeto é o que segura o serviço.
 6. **Refazer a grade quando a demanda média mudar.** O sinal é a média de quatro semanas passar do plano, não
-   uma semana ruim.
+   uma semana ruim. O CD Contagem é o primeiro a olhar: ele já trabalha perto do limite.
 7. **Não contratar hub antes da resposta do item 3.** Se as lojas recebem carreta e podem dividir viagem, o
    hub não se paga. Se boa parte delas não recebe, é a primeira conta a refazer.
 
-**Como acompanhar:** custo por tonelada, ocupação, OTIF e viagens avulsas por semana, por CD. São as mesmas
-medidas do diagnóstico, e o SQL já está pronto.
+**Como acompanhar:** carga, custo por tonelada, ocupação, OTIF e viagens avulsas, por CD e por semana. A
+consulta [`09_acompanhamento.sql`](../sql/09_acompanhamento.sql) já calcula tudo isso para a malha de hoje, com
+a média de quatro semanas da carga. Para a proposta falta um dado: numa viagem com várias lojas, o sistema
+precisa registrar a chegada em cada uma, e não só o fim da viagem.
 
 ## Referências
 

@@ -190,6 +190,21 @@ def test_sem_acaso_a_simulacao_repete_o_plano(reduzida, planos, nome):
     assert simulado["avulsas"] == 0
 
 
+def test_a_simulacao_conta_as_semanas_acima_da_capacidade(reduzida, planos):
+    """Sem acaso, toda semana é igual: com 1% de sobra o CD nunca passa; com 1% a menos, sempre."""
+    plano, semanas = planos["hoje"], 12
+    pedidos = sortear_pedidos(reduzida, semanas, None)
+    registro = Simulacao(reduzida, plano, pedidos, semanas).rodar()
+    carga = plano.cargas.groupby("origem")["peso_t"].sum()
+    for vezes, esperado in ((1.01, 0.0), (0.99, 1.0)):
+        cds = {cd.removeprefix("cd_"): {"capacidade_t": vezes * t} for cd, t in carga.items()}
+        inst = reduzida.com_config(cds=cds)
+        medidas = medir_simulacao(inst, plano, pedidos, registro, 28, 70)
+        assert {cd: medidas[f"acima_{cd}"] for cd in carga.index} == dict.fromkeys(
+            carga.index, esperado
+        )
+
+
 @pytest.mark.parametrize("nome", ["rotas", "hubs", "hubs_e_rotas"])
 def test_a_simulacao_entrega_tudo_uma_vez(reduzida, planos, nome):
     """Com acaso, nenhum pedido some nem chega em dobro, nem com um hub parado por uma semana."""

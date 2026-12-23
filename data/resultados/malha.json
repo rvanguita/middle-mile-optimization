@@ -90,6 +90,7 @@
       "frota_rodotrem": 0.0,
       "limite": 3450057.09204,
       "gap": 0.000189,
+      "parou_no_tempo": false,
       "hubs_abertos": []
     },
     "hubs": {
@@ -122,6 +123,7 @@
       "frota_rodotrem": 11.519389,
       "limite": 2932856.428432,
       "gap": 0.00391,
+      "parou_no_tempo": false,
       "hubs_abertos": [
         "hub_ribeirao_preto",
         "hub_londrina",
@@ -159,6 +161,8 @@
       "frota_rodotrem": 9.9615,
       "limite": 2561509.990301,
       "gap": 0.009916,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false,
       "custo_sem_hub": 2365662.613348,
       "limite_sem_hub": 2346973.237246,
       "rotas_criadas": 3458,
@@ -200,6 +204,8 @@
       "frota_rodotrem": 0.0,
       "limite": 2341042.019329,
       "gap": 0.008786,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false,
       "custo_sem_hub": 2365662.613348,
       "limite_sem_hub": 2346973.237246,
       "rotas_criadas": 5647,

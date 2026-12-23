@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 
 from malha.config import Config
@@ -13,9 +15,9 @@ from malha.relatorio import estilo as e
 PAPEIS = {"cd": "CD", "hub": "Hub candidato", "loja": "Loja"}
 
 
-def exportar(cfg: Config) -> None:
+def exportar(cfg: Config, pasta: Path) -> None:
     for nome, tabela in montar_estrela(cfg).items():
-        tabela.to_csv(cfg.powerbi / f"{nome}.csv", index=False, float_format="%.4f")
+        tabela.to_csv(pasta / f"{nome}.csv", index=False, float_format="%.4f")
 
 
 def montar_estrela(cfg: Config) -> dict[str, pd.DataFrame]:

@@ -14,7 +14,7 @@ def executar(cfg: Config) -> None:
     # A versão reduzida escreve à parte: os textos publicados são da completa.
     destino = cfg.dados / "rapido" if cfg.rapido else cfg.raiz
     desenhar(cfg, destino / "docs" / "figuras")
-    exportar(cfg)
+    exportar(cfg, cfg.powerbi)
     resultados = Resultados(cfg)
     for nome in TEXTOS:
         texto = preencher((cfg.raiz / nome).read_text(encoding="utf-8"), resultados)

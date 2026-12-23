@@ -153,7 +153,8 @@ A rodada completa levou 19,9 minutos e usou até 1,8 GB de memória.
 | **Total, e maior pico** | 1.192 | 1.868 |
 <!-- fim:execucao -->
 
-O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados, não.
+O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados, não: a cada mudança, a CI
+refaz em outra máquina todas as etapas menos `cenarios`, a mais longa, e compara com o que está publicado.
 
 - **Outro cenário:** mude `config.yaml` (frete, demanda, custo do hub, prazo) e rode de novo.
 - **Uma etapa só:** `docker compose run --rm malha <etapa>`. `docker compose run --rm malha --help` lista
@@ -167,7 +168,7 @@ O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados
 
 - Lojas, demanda e a malha de hoje são inventadas. O que se leva daqui é o método e a ordem de grandeza
   de cada decisão, não o valor da economia.
-- O frete é o piso legal, não o preço de mercado.
+- O frete é o piso legal da portaria de 28/09/2026, não o preço de mercado.
 - O plano é para uma semana média, repetida. A sazonalidade pede refazer a grade.
 - O modelo não decide estoque nem horário de descarga em cada loja.
 

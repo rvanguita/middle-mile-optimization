@@ -17,6 +17,7 @@
     "rotas_criadas": 3458,
     "rodadas": 18,
     "custo_sem_hub": 2365662.613348,
-    "limite_sem_hub": 2346973.237246
+    "limite_sem_hub": 2346973.237246,
+    "parou_no_tempo_sem_hub": false
   }
 }

@@ -11,7 +11,16 @@ from malha.cenarios.replicas import intervalo, parada_no_meio, replica
 from malha.conferidor import conferir
 from malha.config import Config
 from malha.dominio import Instancia
-from malha.etapas.comum import aprovar, gravar, gravar_tabela, ler, ler_plano, operacao
+from malha.etapas.comum import (
+    COMO_PAROU,
+    aprovar,
+    do_solver,
+    gravar,
+    gravar_tabela,
+    ler,
+    ler_plano,
+    operacao,
+)
 from malha.etapas.malha import FINAL
 from malha.modelos.colunas import otimizar_com_rotas
 from malha.modelos.diretas import malha_de_hoje
@@ -73,6 +82,7 @@ def executar(cfg: Config) -> None:
             "quando_vale_o_hub": _grade(cfg, malha, medidas),
             "sensibilidade": _sensibilidade(cfg, malha, hipoteses, medidas),
             "simulacao": _simular(cfg, inst, (hipoteses["sem_folga"], sem_folga)),
+            "solucoes": {p.nome: do_solver(p, "custo", *COMO_PAROU) for p in achados},
         },
     )
 
@@ -197,8 +207,9 @@ def _simular(cfg: Config, inst: Instancia, sem_folga: tuple[Instancia, Plano]) -
     grupos = periodo.groupby(["caso", "plano"], sort=False)
     resumo: dict[str, dict] = {}
     for (caso, plano), g in grupos:
-        resumo.setdefault(caso, {})[plano] = {m: intervalo(g[m]) for m in MEDIDAS}
-        r = resumo[caso][plano]
+        r = {m: intervalo(g[m]) for m in MEDIDAS}
+        r["acima_da_capacidade"] = {cd: intervalo(g[f"acima_{cd}"]) for cd in inst.cds}
+        resumo.setdefault(caso, {})[plano] = r
         print(
             f"{caso:<16} {plano:<10} {e.reais(r['custo']['media']):>14}  "
             f"{e.dias(r['prazo_medio']['media'], 2)}  OTIF {e.porcento(r['otif']['media'], 1)} "

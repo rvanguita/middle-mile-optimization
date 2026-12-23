@@ -53,7 +53,7 @@ def rota(
         familias=tuple(familias for _, familias in entregas),
         frequencia=frequencia,
         por_dia=tuple(int(n == veiculo) for n in range(len(inst.de_loja))),
-        peso_t=tuple(float(sum(inst.demanda.at[i, f] for f in fs)) for i, fs in entregas),
+        peso_t=tuple(float(sum(inst.demanda_de[i, f] for f in fs)) for i, fs in entregas),
         frete=frequencia * frete,
     )
 

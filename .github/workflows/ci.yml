@@ -37,3 +37,21 @@ jobs:
       - run: MALHA_UID=$(id -u) MALHA_GID=$(id -g) docker compose run --rm malha tudo --rapido
       # Ela grava em data/rapido/ e não pode tocar no que está publicado.
       - run: git diff --exit-code
+
+  # Os resultados publicados, refeitos em outra máquina. Só `cenarios` fica de fora: é a mais longa.
+  resultados:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: 0.12.0
+          enable-cache: true
+      - run: uv sync --locked
+      - run: |
+          for etapa in dados diagnostico transporte hubs malha cargas rotas relatorio; do
+            uv run --no-sync malha "$etapa"
+          done
+      # Nenhum número, texto ou figura pode mudar, e nenhum arquivo pode aparecer.
+      - run: git add --intent-to-add . && git diff --exit-code

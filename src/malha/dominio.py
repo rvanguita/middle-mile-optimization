@@ -101,6 +101,20 @@ class Instancia:
         return {f"cd_{c}": float(d["capacidade_t"]) for c, d in self.cfg["cds"].items()}
 
     @cached_property
+    def demanda_de(self) -> dict[tuple[str, str], float]:
+        """A demanda por loja e família. Os modelos a leem sem parar, e na tabela isso é lento.
+
+        Os valores são do NumPy de propósito. O `sum` do Python corrige o arredondamento só dos
+        `float` dele, e essa última casa bastaria para o solver parar em outra malha.
+        """
+        tabela = zip(self.demanda.index, self.demanda.to_numpy(), strict=True)
+        return {
+            (loja, f): x
+            for loja, linha in tabela
+            for f, x in zip(self.demanda.columns, linha, strict=True)
+        }
+
+    @cached_property
     def de_loja(self) -> list[Veiculo]:
         return [v for v in self.veiculos.values() if v.na_loja]
 

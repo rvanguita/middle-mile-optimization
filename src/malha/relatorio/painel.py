@@ -91,7 +91,11 @@ def indicadores() -> None:
     pontos = 100 * (nova["ocupacao"] - hoje["ocupacao"])
     itens = [
         ("Custo por semana", e.milhoes(nova["custo"]), variacao(hoje["custo"], nova["custo"])),
-        ("Prazo médio", e.dias(nova["prazo_medio"]), f"hoje, {e.dias(hoje['prazo_medio'])}"),
+        (
+            "Prazo médio no plano",
+            e.dias(nova["prazo_medio"]),
+            f"hoje, {e.dias(hoje['prazo_medio'])}",
+        ),
         ("Ocupação dos veículos", e.porcento(nova["ocupacao"]), f"+{e.numero(pontos)} p.p."),
         (
             "Viagens por semana",

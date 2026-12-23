@@ -7,7 +7,16 @@ import pandas as pd
 
 from malha.config import Config
 from malha.dominio import Instancia
-from malha.etapas.comum import aprovar, gravar, gravar_plano, gravar_tabela, ler, operacao
+from malha.etapas.comum import (
+    COMO_PAROU,
+    aprovar,
+    do_solver,
+    gravar,
+    gravar_plano,
+    gravar_tabela,
+    ler,
+    operacao,
+)
 from malha.modelos.colunas import otimizar_com_rotas
 from malha.modelos.diretas import malha_de_hoje, veiculo_certo
 from malha.modelos.malha import otimizar
@@ -72,9 +81,8 @@ def executar(cfg: Config) -> None:
 def resumir(cfg: Config, inst: Instancia, plano: Plano) -> dict:
     """Confere e grava o plano, e devolve as medidas com a distância até o ótimo."""
     medidas = gravar_plano(cfg, inst, plano)
-    extras = ("limite", "gap", "custo_sem_hub", "limite_sem_hub", "rotas_criadas")
-    do_solver = {k: plano.solucao[k] for k in extras if k in plano.solucao}
-    return medidas | do_solver | {"hubs_abertos": plano.hubs}
+    extras = do_solver(plano, *COMO_PAROU, "custo_sem_hub", "limite_sem_hub", "rotas_criadas")
+    return medidas | extras | {"hubs_abertos": plano.hubs}
 
 
 def comparar_lojas(inst: Instancia, hoje: Plano, nova: Plano) -> pd.DataFrame:

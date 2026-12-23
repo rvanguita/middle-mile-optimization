@@ -97,6 +97,20 @@ def variacao(antes: float, depois: float, casas: int = 0) -> str:
     return com_sinal(e.porcento(depois / antes - 1, casas))
 
 
+def mudanca(d: dict[str, float], unidade: Callable[[float], str]) -> str:
+    """Uma diferença e o intervalo dela, sem sinal: "sobe 0,11 dia (0,10 a 0,11)"."""
+    if d["de"] <= 0 <= d["ate"]:
+        return f"não muda de forma clara ({e.numero(d['de'], 2)} a {e.numero(d['ate'], 2)})"
+    menor, maior = sorted((abs(d["de"]), abs(d["ate"])))
+    verbo = "sobe" if d["media"] > 0 else "cai"
+    faixa = f"{e.numero(menor, 2)} a {e.numero(maior, 2)}"
+    return f"{verbo} {unidade(abs(d['media']))} ({faixa})"
+
+
+def pontos(valor: float) -> str:
+    return f"{e.numero(valor, 2)} ponto{'s percentuais' if valor >= 2 else ' percentual'}"
+
+
 # --- O resultado ---------------------------------------------------------------------------------
 
 
@@ -108,6 +122,7 @@ def resumo(r: Resultados) -> str:
     abertos = len(nova["hubs_abertos"])
     menos, junto = 1 - nova["custo"] / hoje["custo"], 1 - nova["custo"] / antes["custo"]
     casos = r.json("cenarios")["simulacao"]["casos"]
+    simulado = {p: e.dias(casos["normal"][p]["prazo_medio"]["media"]) for p in ("hoje", "completa")}
     sem = r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]
     otif = {
         (caso, p): e.porcento(casos[caso][p]["otif"]["media"], 1)
@@ -115,10 +130,11 @@ def resumo(r: Resultados) -> str:
         for p in ("hoje", "completa")
     }
     itens = [
-        f"**{e.porcento(menos)} mais barata que a de hoje, com o mesmo prazo.** A malha proposta "
-        f"custa {e.milhoes(nova['custo'])} por semana, contra {e.milhoes(hoje['custo'])}. O prazo "
-        f"médio planejado é de {e.dias(nova['prazo_medio'])}, contra "
-        f"{e.dias(hoje['prazo_medio'])}.",
+        f"**{e.porcento(menos)} mais barata que a de hoje, com quase o mesmo prazo.** A malha "
+        f"proposta custa {e.milhoes(nova['custo'])} por semana, contra {e.milhoes(hoje['custo'])}. "
+        f"O prazo médio é de {e.dias(nova['prazo_medio'])} no plano, contra "
+        f"{e.dias(hoje['prazo_medio'])} hoje; na simulação, de {simulado['completa']}, contra "
+        f"{simulado['hoje']}.",
         f"**{f'{abertos} hubs' if abertos else 'Nenhum hub'}, se a loja recebe carreta.** Quando "
         f"cada viagem atende uma loja só, abrir hubs economiza {e.porcento(uma['parte'])}. Quando "
         f"pode atender até {lojas_por_viagem}, nenhuma malha com hubs economiza mais que "
@@ -317,6 +333,26 @@ def diagnostico(r: Resultados) -> str:
             ["OTIF", e.porcento(x["otif"], 1)],
         ],
     )
+
+
+@bloco
+def matriz_od(r: Resultados) -> str:
+    """Toneladas de cada CD para cada estado, e o que cada estado custa por tonelada."""
+    t = r.tabela("matriz_od_uf")
+    carga = t.pivot(index="uf", columns="origem", values="t_por_semana")
+    total = t.groupby("uf")[["t_por_semana", "frete_por_semana"]].sum()
+    cds = [f"cd_{c}" for c in r.cfg["cds"]]
+    linhas = [
+        [
+            uf,
+            *(e.numero(x) if pd.notna(x := carga.at[uf, cd]) else "–" for cd in cds),
+            e.numero(total.at[uf, "t_por_semana"]),
+            e.reais(total.at[uf, "frete_por_semana"] / total.at[uf, "t_por_semana"]),
+        ]
+        for uf in total.sort_values("t_por_semana", ascending=False).index
+    ]
+    cabecalho = ["Destino", *(r.nome(cd) for cd in cds), "Total", "Frete por tonelada"]
+    return tabela(cabecalho, linhas)
 
 
 @bloco
@@ -554,13 +590,16 @@ def simulacao(r: Resultados) -> str:
         ]
         for p, m in x["casos"]["normal"].items()
     ]
-    d = x["final_menos_hoje"]["custo"]
+    diferenca = x["final_menos_hoje"]
+    d, no_prazo = diferenca["custo"], {k: 100 * v for k, v in diferenca["otif"].items()}
     cabecalho = ["Malha", "Custo no plano", "Custo simulado", "Prazo médio", "OTIF"]
     return (
         tabela([*cabecalho, "OTIF na promessa de hoje"], linhas)
         + f"\n\nMédia de {x['replicas']} réplicas. Com os mesmos pedidos, a proposta custa "
         f"{e.mil(-d['media'])} a menos que a de hoje por semana (intervalo de 95%: "
-        f"{e.mil(-d['ate'])} a {e.mil(-d['de'])})."
+        f"{e.mil(-d['ate'])} a {e.mil(-d['de'])}). O prazo médio "
+        f"{mudanca(diferenca['prazo_medio'], partial(e.dias, casas=2))}, e o OTIF "
+        f"{mudanca(no_prazo, pontos)}."
     )
 
 
@@ -580,6 +619,55 @@ def estresse(r: Resultados) -> str:
         )
     partes = ("Custo", "OTIF", "Viagens avulsas por semana")
     return tabela(["Caso", *(f"{p}, {m}" for p in partes for m in ("hoje", "proposta"))], linhas)
+
+
+@bloco
+def hubs_na_demanda(r: Resultados) -> str:
+    """A malha com hubs promete prazos mais longos, então o OTIF dela pede as duas promessas."""
+    casos = r.json("cenarios")["simulacao"]["casos"]["demanda_acima"]
+    propria, de_hoje = (
+        {p: e.porcento(casos[p][m]["media"], 1) for p in ("hubs", "completa")}
+        for m in ("otif", "otif_na_promessa_de_hoje")
+    )
+    return (
+        f"Com a demanda acima do plano, a malha com hubs cumpre {propria['hubs']} das datas que "
+        f"ela mesma promete, e a proposta, {propria['completa']}. Na data que a malha de hoje "
+        f"promete, são {de_hoje['hubs']} e {de_hoje['completa']}."
+    )
+
+
+@bloco
+def capacidade(r: Resultados) -> str:
+    """Quanto cada CD expede contra o limite dele, que a simulação não impõe."""
+    casos, malhas = r.json("cenarios")["simulacao"]["casos"], ("hoje", "completa")
+    acima = {
+        caso: {p: casos[caso][p]["acima_da_capacidade"] for p in malhas}
+        for caso in ("normal", "demanda_acima")
+    }
+    carga = {}
+    for p in malhas:
+        c = r.tabela(f"planos/{p}/cargas")
+        carga[p] = c.groupby("origem")["peso_t"].sum()
+    limite = {f"cd_{c}": x["capacidade_t"] for c, x in r.cfg["cds"].items()}
+    uso = {p: {cd: carga[p].get(cd, 0.0) / limite[cd] for cd in limite} for p in malhas}
+    ordem = sorted(limite, key=lambda cd: -uso["completa"][cd])
+    linhas = [
+        [
+            r.nome(cd),
+            e.numero(limite[cd]),
+            *(e.porcento(uso[p][cd]) for p in malhas),
+            *(e.porcento(acima["normal"][p][cd]["media"]) for p in malhas),
+        ]
+        for cd in ordem
+    ]
+    cabecalho = ["CD", "Capacidade (t por semana)", "Uso no plano, hoje", "Uso no plano, proposta"]
+    pior = ordem[0]
+    hoje, nova = (e.porcento(acima["demanda_acima"][p][pior]["media"]) for p in malhas)
+    return (
+        tabela([*cabecalho, "Semanas acima, hoje", "Semanas acima, proposta"], linhas)
+        + f"\n\nCom a demanda acima do plano, o {r.nome(pior)} passaria do limite em {nova} das "
+        f"semanas na proposta e em {hoje} na malha de hoje."
+    )
 
 
 @bloco
@@ -658,6 +746,8 @@ def execucao(r: Resultados) -> str:
     ]
     minutos, gb = e.numero(x["segundos"] / 60, 1), e.numero(x["pico_mb"] / 1024, 1)
     linhas.append(["**Total, e maior pico**", e.numero(x["segundos"]), e.numero(x["pico_mb"])])
-    return f"A rodada completa levou {minutos} minutos e usou até {gb} GB de memória.\n\n" + tabela(
-        ["Etapa", "Segundos", "Pico de memória (MB)"], linhas
+    return (
+        f"A rodada completa levou {minutos} minutos e usou até {gb} GB de memória. A etapa "
+        "`relatorio`, que publica estes números, não entra na conta.\n\n"
+        + tabela(["Etapa", "Segundos", "Pico de memória (MB)"], linhas)
     )
