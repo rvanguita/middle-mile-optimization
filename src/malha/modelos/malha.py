@@ -1,13 +1,14 @@
 """O modelo integrado (exercício 6): hubs, fluxos, consolidação, frota, frequência e prazo juntos.
 
 Escolhe um conjunto de padrões que entrega cada família de cada loja uma vez, abre os hubs que eles
-usam e define as viagens CD → hub. A formulação está em docs/SDD.md, seção 7.
+usam e define as viagens CD → hub. A formulação está em docs/SDD.md, seção 7. Com mais de uma loja
+por viagem, os padrões vêm de `malha.modelos.colunas`.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Sequence
 
 import pandas as pd
 import pyomo.environ as pyo
@@ -17,6 +18,8 @@ from malha.modelos.padroes import Frotas, Padrao, gerar
 from malha.modelos.solver import Resultado, resolver
 from malha.plano import Plano
 
+Chave = tuple[str, ...]  # nome da restrição e os índices dela
+
 
 class ModeloDaMalha:
     """O modelo montado uma vez e resolvido para vários limites de prazo e números de hubs."""
@@ -25,250 +28,284 @@ class ModeloDaMalha:
         self,
         inst: Instancia,
         hubs: Iterable[str] | None = None,
-        frequencias: tuple[int, ...] | None = None,
+        padroes: Sequence[Padrao] | None = None,
     ) -> None:
         self.inst = inst
         self.hubs = list(inst.hubs if hubs is None else hubs)
-        self.frequencias = tuple(frequencias or inst.cfg["servico"]["frequencias"])
-        self.padroes = self._padroes()
+        self.quem_tem = {f: [c for c in inst.cds if f in inst.estoque[c]] for f in inst.familias}
+        self.padroes = list(self._de_uma_loja() if padroes is None else padroes)
         self.m = self._montar()
 
     # --- Padrões e o que se sabe deles antes de resolver ----------------------------------------
 
-    def _padroes(self) -> list[Padrao]:
+    def _de_uma_loja(self) -> Iterator[Padrao]:
         inst, frotas = self.inst, Frotas(self.inst)
-        limite = inst.cfg["servico"]["prazo_maximo_dias"]
-        raio = inst.cfg["limites"]["raio_do_hub_km"]
-        padroes: list[Padrao] = []
+        frequencias = tuple(inst.cfg["servico"]["frequencias"])
         for loja in inst.lojas:
-            for cd in inst.cds:
-                diretos = gerar(inst, frotas, cd, loja, inst.estoque[cd], self.frequencias)
-                padroes += [
-                    p for p in diretos if inst.prazo_direto(cd, loja, p.frequencia) <= limite
-                ]
-            for hub in self.hubs:
-                if inst.km(hub, loja) <= raio:
-                    todas = tuple(inst.familias)
-                    pelo_hub = gerar(inst, frotas, hub, loja, todas, self.frequencias)
-                    padroes += [p for p in pelo_hub if self._chega_a_tempo(p)]
-        return padroes
+            for origem in [*inst.cds, *self.hubs]:
+                if not self.alcanca(origem, loja):
+                    continue
+                familias = inst.estoque.get(origem, tuple(inst.familias))
+                for p in gerar(inst, frotas, origem, loja, familias, frequencias):
+                    if self.folga_do_prazo(origem, loja, p.familias[0], p.frequencia) >= 0:
+                        yield p
 
-    def _dias_do_hub(self, p: Padrao) -> float:
-        return espera_dias(p.frequencia) + self.inst.transito(p.origem, p.loja)
+    def alcanca(self, origem: str, loja: str) -> bool:
+        raio = self.inst.cfg["limites"]["raio_do_hub_km"]
+        return origem not in self.hubs or self.inst.km(origem, loja) <= raio
 
-    def _atrasa(self, p: Padrao, familia: str) -> list[str]:
-        """Os CDs de onde `familia` chegaria à loja depois do prazo máximo."""
-        limite = self.inst.cfg["servico"]["prazo_maximo_dias"] - self._dias_do_hub(p)
-        return [
-            cd for cd in self._quem_tem(familia) if self.inst.prazo_ate_o_hub(cd, p.origem) > limite
-        ]
+    def atrasados(self, hub: str, loja: str, familia: str, frequencia: int) -> list[str]:
+        """Os CDs de onde a família chegaria à loja, pelo hub, depois do prazo máximo."""
+        limite = self.inst.cfg["servico"]["prazo_maximo_dias"]
+        limite -= espera_dias(frequencia) + self.inst.transito(hub, loja)
+        return [c for c in self.quem_tem[familia] if self.inst.prazo_ate_o_hub(c, hub) > limite]
 
-    def _chega_a_tempo(self, p: Padrao) -> bool:
-        return all(len(self._atrasa(p, f)) < len(self._quem_tem(f)) for f in p.familias)
+    def folga_do_prazo(
+        self, origem: str, loja: str, familias: Sequence[str], frequencia: int
+    ) -> float:
+        """Os dias que ainda cabem no prazo máximo. Negativo: a entrega não é possível.
 
-    def _quem_tem(self, familia: str) -> list[str]:
-        return [cd for cd in self.inst.cds if familia in self.inst.estoque[cd]]
+        No hub, é a folga do CD mais distante entre os que chegam a tempo. Uma rota com outras
+        paradas antes não pode gastar mais do que isso: assim, juntar lojas não tira um CD do prazo.
+        """
+        inst, limite = self.inst, self.inst.cfg["servico"]["prazo_maximo_dias"]
+        entrega = espera_dias(frequencia) + inst.transito(origem, loja)
+        if origem not in self.hubs:
+            return limite - entrega
+        folgas = []
+        for f in familias:
+            sobra = [limite - entrega - inst.prazo_ate_o_hub(c, origem) for c in self.quem_tem[f]]
+            folgas.append(min((x for x in sobra if x >= 0), default=-1.0))
+        return min(folgas)
 
     # --- Formulação ----------------------------------------
 
+    def efeitos_da_parada(
+        self, origem: str, loja: str, familias: Sequence[str], frequencia: int
+    ) -> Iterator[tuple[Chave, float]]:
+        """As restrições em que entra uma entrega, e com que coeficiente."""
+        inst = self.inst
+        peso = float(sum(inst.demanda.at[loja, f] for f in familias))
+        for f in familias:
+            yield ("cobre", loja, f), 1.0
+        yield ("um_padrao", origem, loja), 1.0
+        yield ("prazo",), peso * (espera_dias(frequencia) + inst.transito(origem, loja))
+        if origem not in self.hubs:
+            yield ("expede", origem), peso
+            return
+        yield ("um_hub", loja), 1.0
+        for f in familias:
+            yield ("passa", origem, f), -float(inst.demanda.at[loja, f])
+            for cd in self.atrasados(origem, loja, f, frequencia):
+                yield ("atrasa", cd, origem, f, loja), 1.0
+
+    def efeitos(self, p: Padrao) -> Iterator[tuple[Chave, float]]:
+        """O mesmo, para todas as paradas de um padrão e para os veículos dele."""
+        inst = self.inst
+        for loja, familias in zip(p.lojas, p.familias, strict=True):
+            yield from self.efeitos_da_parada(p.origem, loja, familias, p.frequencia)
+        if len(p.lojas) > 1:
+            atrasos = inst.atrasos(p.origem, p.linha)
+            yield ("prazo",), sum(a * t for a, t in zip(atrasos, p.peso_t, strict=True))
+        for v, n in zip(inst.de_loja, p.por_dia, strict=True):
+            if n and v.id in inst.cfg["limites"]["frota"]:
+                yield ("frota", v.id), inst.ciclo(p.origem, p.linha) * p.frequencia * n
+
+    def custo(self, p: Padrao) -> float:
+        """Frete e, se sai de um hub, o manuseio."""
+        manuseio = self.inst.cfg["custos"]["hub_manuseio_t"] if p.origem in self.hubs else 0.0
+        return p.frete + manuseio * sum(p.peso_t)
+
     def _montar(self) -> pyo.ConcreteModel:
-        inst, limites, servico = self.inst, self.inst.cfg["limites"], self.inst.cfg["servico"]
+        inst, limites = self.inst, self.inst.cfg["limites"]
+        self.toneladas = float(inst.demanda.to_numpy().sum())
         m = pyo.ConcreteModel("malha")
-        J = range(len(self.padroes))
-        troncos = [(cd, h) for cd in inst.cds for h in self.hubs]
-        com_familia = [(cd, h, f) for cd, h in troncos for f in inst.estoque[cd]]
-        uso = servico["ocupacao_de_projeto"]
-        demanda = inst.demanda.sum()
+        m.escolhe = pyo.Var(range(len(self.padroes)), domain=pyo.Binary)
+        m.regras = pyo.Constraint(pyo.Any)
+        m.teto_do_prazo = pyo.Param(mutable=True, initialize=1e9)
+        m.preco_do_prazo = pyo.Param(mutable=True, initialize=0.0)
+        self.troncos = [(cd, h) for cd in inst.cds for h in self.hubs]
 
-        m.escolhe = pyo.Var(J, domain=pyo.Binary)
-        m.abre = pyo.Var(self.hubs, domain=pyo.Binary)
-        m.liga = pyo.Var(troncos, domain=pyo.Binary)  # o CD manda carga para o hub
-        m.liga_longa = pyo.Var(  # e, dela, barras longas
-            [(cd, h) for cd, h in troncos if any(inst.familias[f].longo for f in inst.estoque[cd])],
-            domain=pyo.Binary,
-        )
-        m.fluxo = pyo.Var(com_familia, domain=pyo.NonNegativeReals)  # t por semana
-        m.viagens = pyo.Var(
-            [(cd, h, v) for cd, h in troncos for v in inst.veiculos], domain=pyo.NonNegativeIntegers
-        )
-        m.regras = pyo.ConstraintList()
-        regra = m.regras.add
-
-        cobre: dict[tuple[str, str], list[int]] = defaultdict(list)
-        no_trecho: dict[tuple[str, str], list[int]] = defaultdict(list)
-        da_loja: dict[str, list[int]] = defaultdict(list)
-        sai_do_hub: dict[tuple[str, str], list[int]] = defaultdict(list)
-        sai_do_cd: dict[str, list[int]] = defaultdict(list)
-        atrasa: dict[tuple[str, str, str, str], list[int]] = defaultdict(list)
+        termos: dict[Chave, list] = defaultdict(list)
         for j, p in enumerate(self.padroes):
-            for f in p.familias:
-                cobre[p.loja, f].append(j)
-            no_trecho[p.origem, p.loja].append(j)
-            if p.origem in inst.capacidade_cd:
-                sai_do_cd[p.origem].append(j)
-                continue
-            da_loja[p.loja].append(j)
-            for f in p.familias:
-                sai_do_hub[p.origem, f].append(j)
-                for cd in self._atrasa(p, f):
-                    atrasa[cd, p.origem, f, p.loja].append(j)
+            for chave, coeficiente in self.efeitos(p):
+                termos[chave].append(coeficiente * m.escolhe[j])
+        custo = [self.custo(p) * m.escolhe[j] for j, p in enumerate(self.padroes)]
+        if self.hubs:
+            self._ate_os_hubs(m, termos, custo)
 
-        # Cada família de cada loja sai de um lugar só. Cada origem abastece a loja com um padrão,
-        # e a loja usa no máximo um hub.
-        for js in cobre.values():
-            regra(sum(m.escolhe[j] for j in js) == 1)
-        for js in da_loja.values():
-            regra(sum(m.escolhe[j] for j in js) <= 1)
-        for (origem, _), js in no_trecho.items():
-            regra(sum(m.escolhe[j] for j in js) <= (m.abre[origem] if origem in self.hubs else 1))
+        limite = {"cobre": 1, "um_padrao": 1, "um_hub": 1}
+        for chave, lista in termos.items():
+            soma = pyo.quicksum(lista)
+            match chave[0]:
+                case "cobre":  # cada família de cada loja sai de um lugar só
+                    m.regras[chave] = soma == 1
+                case "um_padrao" if chave[1] in self.hubs:  # e só de hub aberto
+                    m.regras[chave] = soma <= m.abre[chave[1]]
+                case "um_padrao" | "um_hub":  # um padrão por origem, e no máximo um hub por loja
+                    m.regras[chave] = soma <= limite[chave[0]]
+                case "passa":  # o que entra no hub é o que sai dele, família por família
+                    m.regras[chave] = soma == 0
+                case "expede":
+                    m.regras[chave] = soma <= inst.capacidade_cd[chave[1]]
+                case "atrasa":  # se o CD distante manda a família, estas lojas não a pegam ali
+                    m.regras[chave] = soma <= 1 - m.manda[chave[1:4]]
+                case "frota":
+                    m.regras[chave] = (
+                        soma <= limites["dias_por_semana"] * limites["frota"][chave[1]]
+                    )
+                case "prazo":
+                    m.toneladas_dia = pyo.Expression(expr=soma)
+                    m.regras[chave] = m.toneladas_dia <= m.teto_do_prazo
+        m.custo = pyo.Expression(expr=pyo.quicksum(custo))
+        m.objetivo = pyo.Objective(expr=m.custo + m.preco_do_prazo * m.toneladas_dia)
+        return m
+
+    def _ate_os_hubs(self, m: pyo.ConcreteModel, termos: dict[Chave, list], custo: list) -> None:
+        """As viagens CD → hub: fluxo de cada família, veículos inteiros e frequência mínima."""
+        inst, limites, servico = self.inst, self.inst.cfg["limites"], self.inst.cfg["servico"]
+        veiculos = list(inst.veiculos.values())
+        demanda = inst.demanda.sum()
+        uso, minimo = servico["ocupacao_de_projeto"], servico["frequencia_transferencia"]
+        tem_longo = {c: any(inst.familias[f].longo for f in fs) for c, fs in inst.estoque.items()}
+
+        m.abre = pyo.Var(self.hubs, domain=pyo.Binary)
+        m.liga = pyo.Var(self.troncos, domain=pyo.Binary)  # o CD manda carga para o hub
+        m.liga_longa = pyo.Var(  # e, dela, barras longas
+            [(cd, h) for cd, h in self.troncos if tem_longo[cd]], domain=pyo.Binary
+        )
+        m.fluxo = pyo.Var(  # t por semana
+            [(cd, h, f) for cd, h in self.troncos for f in inst.estoque[cd]],
+            domain=pyo.NonNegativeReals,
+        )
+        m.viagens = pyo.Var(
+            [(cd, h, v.id) for cd, h in self.troncos for v in veiculos],
+            domain=pyo.NonNegativeIntegers,
+        )
+        m.tronco = pyo.ConstraintList()
+        regra = m.tronco.add
+        m.teto_de_hubs = pyo.Param(mutable=True, initialize=float(len(self.hubs)))
+        m.quantos_hubs = pyo.Constraint(expr=pyo.quicksum(m.abre.values()) <= m.teto_de_hubs)
+        custos = inst.cfg["custos"]
+        custo += [custos["hub_fixo_semana"] * m.abre[h] for h in self.hubs]
+        custo += [
+            inst.custo(cd, h, inst.veiculos[v]) * m.viagens[cd, h, v] for cd, h, v in m.viagens
+        ]
 
         for h in self.hubs:
-            # O que entra no hub é o que sai dele, família por família.
-            for f in inst.familias:
-                entra = sum(m.fluxo[cd, h, f] for cd in self._quem_tem(f))
-                sai = [(self.padroes[j].loja, j) for j in sai_do_hub[h, f]]
-                regra(entra == sum(inst.demanda.at[loja, f] * m.escolhe[j] for loja, j in sai))
-            passa = sum(m.fluxo[cd, h, f] for cd in inst.cds for f in inst.estoque[cd])
+            passa = pyo.quicksum(m.fluxo[cd, h, f] for cd in inst.cds for f in inst.estoque[cd])
             regra(passa <= limites["capacidade_hub_t"] * m.abre[h])
-
-        for cd, h in troncos:
+        for cd, h in self.troncos:
             familias = inst.estoque[cd]
-            viaja = {v.id: m.viagens[cd, h, v.id] for v in inst.veiculos.values()}
             maximo = min(
                 limites["capacidade_hub_t"], inst.capacidade_cd[cd], demanda[list(familias)].sum()
             )
             regra(m.liga[cd, h] <= m.abre[h])
-            grupos = [(m.liga[cd, h], familias, list(inst.veiculos.values()))]
-            if longas := [f for f in familias if inst.familias[f].longo]:
+            grupos = [(m.liga[cd, h], familias, veiculos)]
+            if tem_longo[cd]:
                 # A barra longa só viaja em veículo longo, então a frequência dela é a deles.
                 regra(m.liga_longa[cd, h] <= m.liga[cd, h])
-                grupos.append(
-                    (m.liga_longa[cd, h], longas, [v for v in inst.veiculos.values() if v.longo])
-                )
+                longas = [f for f in familias if inst.familias[f].longo]
+                grupos.append((m.liga_longa[cd, h], longas, [v for v in veiculos if v.longo]))
             for liga, quais, frota in grupos:
-                regra(sum(m.fluxo[cd, h, f] for f in quais) <= maximo * liga)
-                regra(sum(viaja[v.id] for v in frota) >= servico["frequencia_transferencia"] * liga)
-                peso = sum(m.fluxo[cd, h, f] for f in quais)
-                volume = sum(inst.familias[f].m3_por_t * m.fluxo[cd, h, f] for f in quais)
-                regra(peso <= uso * sum(v.carga_t * viaja[v.id] for v in frota))
-                regra(volume <= uso * sum(v.volume_m3 * viaja[v.id] for v in frota))
+                peso = pyo.quicksum(m.fluxo[cd, h, f] for f in quais)
+                volume = pyo.quicksum(inst.familias[f].m3_por_t * m.fluxo[cd, h, f] for f in quais)
+                viaja = [(v, m.viagens[cd, h, v.id]) for v in frota]
+                regra(peso <= maximo * liga)
+                regra(pyo.quicksum(n for _, n in viaja) >= minimo * liga)
+                regra(peso <= uso * pyo.quicksum(v.carga_t * n for v, n in viaja))
+                regra(volume <= uso * pyo.quicksum(v.volume_m3 * n for v, n in viaja))
 
-        for cd, teto in inst.capacidade_cd.items():
-            direto = sum(self.padroes[j].peso_t * m.escolhe[j] for j in sai_do_cd[cd])
-            regra(
-                direto + sum(m.fluxo[cd, h, f] for h in self.hubs for f in inst.estoque[cd]) <= teto
-            )
+        for cd, h, f in m.fluxo:
+            termos["passa", h, f].append(1.0 * m.fluxo[cd, h, f])
+            termos["expede", cd].append(1.0 * m.fluxo[cd, h, f])
+            termos["prazo",].append(inst.prazo_ate_o_hub(cd, h) * m.fluxo[cd, h, f])
+        for cd, h, v in m.viagens:
+            if v in limites["frota"]:
+                termos["frota", v].append(inst.ciclo(cd, h) * m.viagens[cd, h, v])
 
         # A carga perde a origem dentro do hub. Se um CD distante manda uma família para ele, as
         # lojas que a receberiam fora do prazo máximo não podem pegar essa família ali.
-        if atrasa:
-            m.manda = pyo.Var(sorted({chave[:3] for chave in atrasa}), domain=pyo.Binary)
-            for cd, h, f in m.manda:
-                regra(m.fluxo[cd, h, f] <= demanda[f] * m.manda[cd, h, f])
-            for (cd, h, f, _), js in atrasa.items():
-                regra(sum(m.escolhe[j] for j in js) <= 1 - m.manda[cd, h, f])
-
-        for tipo, quantos in limites["frota"].items():
-            posicao = next((i for i, v in enumerate(inst.de_loja) if v.id == tipo), None)
-            dias = sum(inst.ciclo(cd, h) * m.viagens[cd, h, tipo] for cd, h in troncos)
-            if posicao is not None:
-                dias += sum(
-                    inst.ciclo(p.origem, p.loja) * p.frequencia * p.por_dia[posicao] * m.escolhe[j]
-                    for j, p in enumerate(self.padroes)
-                    if p.por_dia[posicao]
-                )
-            if troncos or posicao is not None:
-                regra(dias <= limites["dias_por_semana"] * quantos)
-
-        self._objetivo(m, troncos)
-        return m
-
-    def _objetivo(self, m: pyo.ConcreteModel, troncos: list[tuple[str, str]]) -> None:
-        inst, custos = self.inst, self.inst.cfg["custos"]
-        manuseio = custos["hub_manuseio_t"]
-        m.custo = pyo.Expression(
-            expr=sum(
-                (p.frete + (manuseio * p.peso_t if p.origem in self.hubs else 0.0)) * m.escolhe[j]
-                for j, p in enumerate(self.padroes)
-            )
-            + sum(
-                inst.custo(cd, h, v) * m.viagens[cd, h, v.id]
-                for cd, h in troncos
-                for v in inst.veiculos.values()
-            )
-            + custos["hub_fixo_semana"] * sum(m.abre[h] for h in self.hubs)
-        )
-        # Toneladas × dias: dividido pelo total de toneladas, é o prazo médio.
-        m.toneladas_dia = pyo.Expression(
-            expr=sum(
-                p.peso_t
-                * (espera_dias(p.frequencia) + inst.transito(p.origem, p.loja))
-                * m.escolhe[j]
-                for j, p in enumerate(self.padroes)
-            )
-            + sum(inst.prazo_ate_o_hub(cd, h) * m.fluxo[cd, h, f] for cd, h, f in m.fluxo)
-        )
-        self.toneladas = float(inst.demanda.to_numpy().sum())
-        m.teto_do_prazo = pyo.Param(mutable=True, initialize=1e9)
-        m.preco_do_prazo = pyo.Param(mutable=True, initialize=0.0)
-        m.teto_de_hubs = pyo.Param(mutable=True, initialize=float(len(self.hubs)))
-        m.prazo = pyo.Constraint(expr=m.toneladas_dia <= m.teto_do_prazo)
-        if self.hubs:
-            m.quantos_hubs = pyo.Constraint(
-                expr=sum(m.abre[h] for h in self.hubs) <= m.teto_de_hubs
-            )
-        m.objetivo = pyo.Objective(expr=m.custo + m.preco_do_prazo * m.toneladas_dia)
+        fora = {
+            (cd, h, f, loja)
+            for h in self.hubs
+            for loja in inst.lojas
+            if self.alcanca(h, loja)
+            for f in inst.familias
+            for dias in servico["frequencias"]
+            for cd in self.atrasados(h, loja, f, dias)
+        }
+        m.manda = pyo.Var(sorted({x[:3] for x in fora}), domain=pyo.Binary)
+        for cd, h, f in m.manda:
+            regra(m.fluxo[cd, h, f] <= demanda[f] * m.manda[cd, h, f])
+        for x in sorted(fora):
+            termos["atrasa", *x]  # cria a restrição mesmo sem padrão de uma loja nela
 
     # --- Solução ----------------------------------------
 
-    def resolver(
+    def preparar(
         self,
-        nome: str,
         *,
         prazo_medio: float | None = None,
         preco_do_dia: float = 0.0,
         maximo_de_hubs: int | None = None,
         abertos: Iterable[str] = (),
-        partida: bool = False,
-        **opcoes,
-    ) -> Plano:
+    ) -> None:
         """`prazo_medio` limita os dias; `preco_do_dia` cobra R$ por tonelada e dia de prazo.
 
         `abertos` são hubs já decididos: ficam abertos, valendo a pena ou não.
         """
         m = self.m
-        m.abre.unfix()
-        for h in abertos:
-            m.abre[h].fix(1)
         m.teto_do_prazo.set_value(1e9 if prazo_medio is None else prazo_medio * self.toneladas)
         m.preco_do_prazo.set_value(preco_do_dia)
-        m.teto_de_hubs.set_value(
-            float(len(self.hubs) if maximo_de_hubs is None else maximo_de_hubs)
-        )
-        padrao = self.inst.cfg["solver"]
-        r = resolver(
-            m, partida=partida, **({k: padrao[k] for k in ("gap", "segundos", "threads")} | opcoes)
-        )
-        return self._plano(nome, r)
+        if self.hubs:
+            quantos = len(self.hubs) if maximo_de_hubs is None else maximo_de_hubs
+            m.teto_de_hubs.set_value(float(quantos))
+            m.abre.unfix()
+            for h in abertos:
+                m.abre[h].fix(1)
 
-    def _plano(self, nome: str, r: Resultado) -> Plano:
+    def resolver(self, nome: str, *, partida: bool = False, opcoes=None, **condicoes) -> Plano:
+        """`condicoes` são as de `preparar`; `opcoes`, as do solver, por cima das do config."""
+        self.preparar(**condicoes)
+        padrao = self.inst.cfg["solver"]
+        usar = {k: padrao[k] for k in ("gap", "segundos", "threads")} | (opcoes or {})
+        return self.plano(nome, resolver(self.m, partida=partida, **usar))
+
+    def usados(self) -> list[Padrao]:
+        """Os padrões da solução que está nas variáveis."""
+        return [p for j, p in enumerate(self.padroes) if self.m.escolhe[j].value > 0.5]
+
+    def partir_de(self, padroes: Iterable[Padrao]) -> None:
+        """Põe nas variáveis uma solução sem hub, para servir de partida."""
+        escolhidos = set(padroes)
+        for v in self.m.component_data_objects(pyo.Var):
+            v.set_value(0, skip_validation=True)
+        for j, p in enumerate(self.padroes):
+            self.m.escolhe[j].set_value(int(p in escolhidos))
+
+    def plano(self, nome: str, r: Resultado) -> Plano:
         m, inst = self.m, self.inst
         viagens, cargas, saidas = [], [], []
-        for j, p in enumerate(self.padroes):
-            if m.escolhe[j].value > 0.5:
-                saidas.append((p.origem, p.loja, p.frequencia))
-                viagens += [
-                    (p.origem, p.loja, v.id, n * p.frequencia)
-                    for v, n in zip(inst.de_loja, p.por_dia, strict=True)
-                    if n
-                ]
-                cargas += [(p.origem, p.loja, f, inst.demanda.at[p.loja, f]) for f in p.familias]
-        for cd, h, v in m.viagens:
-            viagens.append((cd, h, v, round(m.viagens[cd, h, v].value)))
-        for cd, h, f in m.fluxo:
-            cargas.append((cd, h, f, m.fluxo[cd, h, f].value))
-        minimo = inst.cfg["servico"]["frequencia_transferencia"]
-        saidas += [(cd, h, minimo) for cd, h in m.liga if m.liga[cd, h].value > 0.5]
+        for p in self.usados():
+            saidas.append((p.origem, p.linha, p.frequencia))
+            viagens += [
+                (p.origem, p.linha, v.id, n * p.frequencia)
+                for v, n in zip(inst.de_loja, p.por_dia, strict=True)
+                if n
+            ]
+            cargas += [
+                (p.origem, p.linha, loja, f, inst.demanda.at[loja, f])
+                for loja, familias in zip(p.lojas, p.familias, strict=True)
+                for f in familias
+            ]
+        abertos = []
+        if self.hubs:
+            minimo = inst.cfg["servico"]["frequencia_transferencia"]
+            viagens += [(cd, h, v, round(n.value)) for (cd, h, v), n in m.viagens.items()]
+            cargas += [(cd, h, h, f, x.value) for (cd, h, f), x in m.fluxo.items()]
+            saidas += [(cd, h, minimo) for (cd, h), x in m.liga.items() if x.value > 0.5]
+            abertos = [h for h in self.hubs if m.abre[h].value > 0.5]
         solucao = {
             "objetivo": r.custo,
             "limite": r.limite,
@@ -280,15 +317,17 @@ class ModeloDaMalha:
         }
         return Plano(
             nome=nome,
-            viagens=pd.DataFrame(viagens, columns=["origem", "destino", "veiculo", "por_semana"]),
-            cargas=pd.DataFrame(cargas, columns=["origem", "destino", "familia", "peso_t"]),
-            frequencia=pd.DataFrame(saidas, columns=["origem", "destino", "saidas"]),
-            hubs=[h for h in self.hubs if m.abre[h].value > 0.5],
+            viagens=pd.DataFrame(viagens, columns=["origem", "linha", "veiculo", "por_semana"]),
+            cargas=pd.DataFrame(
+                cargas, columns=["origem", "linha", "destino", "familia", "peso_t"]
+            ),
+            frequencia=pd.DataFrame(saidas, columns=["origem", "linha", "saidas"]),
+            hubs=abertos,
             solucao=solucao,
         ).sem_zeros()
 
 
 def otimizar(inst: Instancia, nome: str, opcoes: dict) -> Plano:
-    """Monta e resolve de uma vez: é o que roda em cada processo. `hubs` são os candidatos."""
+    """Monta e resolve de uma vez, com uma loja por viagem. `hubs` são os candidatos."""
     opcoes = dict(opcoes)
     return ModeloDaMalha(inst, opcoes.pop("hubs", None)).resolver(nome, **opcoes)

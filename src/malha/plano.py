@@ -12,22 +12,23 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from malha.dominio import Instancia, espera_dias
+from malha.dominio import Instancia, espera_dias, paradas
 
 TOLERANCIA = 1e-6
 
 
 @dataclass
 class Plano:
-    """`viagens`: uma linha por trecho e veículo. `cargas`: uma linha por trecho e família.
+    """Tabelas de um plano. A chave das três é (origem, linha).
 
-    trecho é (origem, destino). Uma loja pode ter vários: um por CD que a atende direto e um do hub.
+    Uma linha é a sequência de lugares em que o veículo para: um hub, uma loja ou várias lojas
+    separadas por "+". Uma loja pode estar em várias linhas, uma por origem que a abastece.
     """
 
     nome: str
-    viagens: pd.DataFrame  # origem, destino, veiculo, por_semana
-    cargas: pd.DataFrame  # origem, destino, familia, peso_t (por semana)
-    frequencia: pd.DataFrame  # origem, destino, saidas (por semana, garantidas)
+    viagens: pd.DataFrame  # origem, linha, veiculo, por_semana
+    cargas: pd.DataFrame  # origem, linha, destino, familia, peso_t (por semana)
+    frequencia: pd.DataFrame  # origem, linha, saidas (por semana, garantidas)
     hubs: list[str] = field(default_factory=list)
     solucao: dict[str, Any] = field(default_factory=dict)  # o que o solver disse, só para registro
 
@@ -37,20 +38,29 @@ class Plano:
         return self
 
 
-def trechos(inst: Instancia, plano: Plano) -> pd.DataFrame:
-    """Uma linha por trecho: km, carga, capacidade contratada, ocupação e custo por semana."""
+def e_loja(coluna: pd.Series) -> pd.Series:
+    return coluna.str.startswith("loja_")
+
+
+def e_hub(coluna: pd.Series) -> pd.Series:
+    return coluna.str.startswith("hub_")
+
+
+def linhas(inst: Instancia, plano: Plano) -> pd.DataFrame:
+    """Uma por linha do plano: km, carga, capacidade contratada, ocupação e frete por semana."""
     v = plano.viagens.copy()
     veiculo = v["veiculo"].map(inst.veiculos)
-    km = [inst.km(a, b) for a, b in zip(v["origem"], v["destino"], strict=True)]
-    v["km"] = km
+    pares = list(zip(v["origem"], v["linha"], strict=True))
+    v[["km_ida", "km_volta"]] = [inst.km_da_linha(*par) for par in pares]
     v["frete"] = [
-        n * inst.custo_km(d, x) for n, d, x in zip(v["por_semana"], km, veiculo, strict=True)
+        n * inst.custo(*par, x) for n, par, x in zip(v["por_semana"], pares, veiculo, strict=True)
     ]
     v["capacidade_t"] = v["por_semana"] * veiculo.map(lambda x: x.carga_t)
     v["capacidade_m3"] = v["por_semana"] * veiculo.map(lambda x: x.volume_m3)
-    por = ["origem", "destino"]
+    por = ["origem", "linha"]
     soma = v.groupby(por, sort=True).agg(
-        km=("km", "first"),
+        km_ida=("km_ida", "first"),
+        km_volta=("km_volta", "first"),
         viagens=("por_semana", "sum"),
         capacidade_t=("capacidade_t", "sum"),
         capacidade_m3=("capacidade_m3", "sum"),
@@ -59,17 +69,18 @@ def trechos(inst: Instancia, plano: Plano) -> pd.DataFrame:
     c = plano.cargas.copy()
     c["volume_m3"] = c["peso_t"] * c["familia"].map(lambda f: inst.familias[f].m3_por_t)
     soma = soma.join(c.groupby(por)[["peso_t", "volume_m3"]].sum())
-    soma = soma.join(plano.frequencia.set_index(por)["saidas"])
+    soma = soma.join(plano.frequencia.set_index(por)["saidas"]).reset_index()
+    soma["paradas"] = soma["linha"].map(lambda x: len(paradas(x)))
     soma["uso_peso"] = soma["peso_t"] / soma["capacidade_t"]
     soma["uso_volume"] = soma["volume_m3"] / soma["capacidade_m3"]
     soma["ocupacao"] = soma[["uso_peso", "uso_volume"]].max(axis=1)
-    return soma.reset_index()
+    return soma
 
 
 def prazos(inst: Instancia, plano: Plano) -> pd.DataFrame:
     """Dias do pedido à entrega, por loja e família, em média. No hub, pondera a origem da carga."""
-    saidas = plano.frequencia.set_index(["origem", "destino"])["saidas"]
-    no_hub = plano.cargas[plano.cargas["destino"].str.startswith("hub_")].copy()
+    saidas = plano.frequencia.set_index(["origem", "linha"])["saidas"]
+    no_hub = plano.cargas[e_hub(plano.cargas["destino"])].copy()
     if len(no_hub):
         no_hub["dias"] = [
             inst.prazo_ate_o_hub(o, h)
@@ -79,25 +90,25 @@ def prazos(inst: Instancia, plano: Plano) -> pd.DataFrame:
         g = no_hub.groupby(["destino", "familia"])
         ate_o_hub = g["td"].sum() / g["peso_t"].sum()
         pior = g["dias"].max()
-    linhas = []
-    for c in plano.cargas[plano.cargas["destino"].str.startswith("loja_")].itertuples():
-        dias = espera_dias(saidas[c.origem, c.destino]) + inst.transito(c.origem, c.destino)
+    tabela = []
+    for c in plano.cargas[e_loja(plano.cargas["destino"])].itertuples():
+        dias = espera_dias(saidas[c.origem, c.linha]) + inst.transito(c.origem, c.destino)
+        dias += inst.atrasos(c.origem, c.linha)[paradas(c.linha).index(c.destino)]
         maior = dias
         if c.origem.startswith("hub_"):
             maior += pior[c.origem, c.familia]
             dias += ate_o_hub[c.origem, c.familia]
-        linhas.append((c.destino, c.familia, c.origem, c.peso_t, dias, maior))
-    colunas = ["loja", "familia", "origem", "peso_t", "dias", "dias_pior_origem"]
-    return pd.DataFrame(linhas, columns=colunas)
+        tabela.append((c.destino, c.familia, c.origem, c.linha, c.peso_t, dias, maior))
+    colunas = ["loja", "familia", "origem", "linha", "peso_t", "dias", "dias_pior_origem"]
+    return pd.DataFrame(tabela, columns=colunas)
 
 
 def medir(inst: Instancia, plano: Plano) -> dict[str, float]:
     """Os indicadores da malha, por semana."""
-    t = trechos(inst, plano)
+    t = linhas(inst, plano)
     p = prazos(inst, plano)
     custos = inst.cfg["custos"]
-    entrega = t["destino"].str.startswith("loja_")
-    do_hub = t["origem"].str.startswith("hub_")
+    entrega, do_hub = e_loja(t["linha"]), e_hub(t["origem"])
     toneladas = t.loc[entrega, "peso_t"].sum()
     pelo_hub = t.loc[do_hub, "peso_t"].sum()
     frete = {
@@ -110,8 +121,9 @@ def medir(inst: Instancia, plano: Plano) -> dict[str, float]:
         "hub_manuseio": custos["hub_manuseio_t"] * pelo_hub,
     }
     total = sum(frete.values()) + sum(hubs.values())
-    km_ida = (t["km"] * t["viagens"]).sum()
-    vazios = km_ida * custos["retorno_vazio"]
+    km_ida = (t["km_ida"] * t["viagens"]).sum()
+    vazios = (t["km_volta"] * t["viagens"]).sum() * custos["retorno_vazio"]
+    recebimentos = (t["viagens"] * t["paradas"])[entrega].sum()
     return {
         "custo": total,
         **frete,
@@ -127,7 +139,8 @@ def medir(inst: Instancia, plano: Plano) -> dict[str, float]:
         "uso_volume": t["volume_m3"].sum() / t["capacidade_m3"].sum(),
         "prazo_medio": float(np.average(p["dias"], weights=p["peso_t"])),
         "prazo_maximo": p["dias_pior_origem"].max(),
-        "recebimentos_por_loja": t.loc[entrega, "viagens"].sum() / len(inst.lojas),
+        "recebimentos_por_loja": recebimentos / len(inst.lojas),
+        "paradas_por_viagem": recebimentos / t.loc[entrega, "viagens"].sum(),
         "hubs": float(len(plano.hubs)),
         "parte_pelo_hub": pelo_hub / toneladas,
         **{f"frota_{v}": n for v, n in frota(inst, plano).items()},
@@ -138,8 +151,8 @@ def frota(inst: Instancia, plano: Plano) -> pd.Series:
     """Veículos que as viagens da semana ocupam, pelo tempo de ciclo."""
     v = plano.viagens
     dias = [
-        n * inst.ciclo(a, b)
-        for n, a, b in zip(v["por_semana"], v["origem"], v["destino"], strict=True)
+        n * inst.ciclo(a, linha)
+        for n, a, linha in zip(v["por_semana"], v["origem"], v["linha"], strict=True)
     ]
     uso = pd.Series(dias, index=v["veiculo"], dtype=float).groupby(level=0).sum()
     return uso.reindex(list(inst.veiculos), fill_value=0.0) / inst.cfg["limites"]["dias_por_semana"]

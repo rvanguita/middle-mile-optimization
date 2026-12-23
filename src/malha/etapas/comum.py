@@ -59,16 +59,22 @@ def operacao(cfg: Config) -> Instancia:
     return inst.com_demanda(demanda(inst, ler_tabela(cfg, "demanda_media")))
 
 
-def gravar_plano(cfg: Config, inst: Instancia, plano: Plano) -> dict[str, Any]:
-    """Confere o plano, grava as tabelas e devolve os indicadores."""
+def aprovar(inst: Instancia, plano: Plano) -> dict[str, float]:
+    """Os indicadores de um plano que passou no conferidor."""
     if problemas := conferir(inst, plano):
         raise ValueError(f"plano {plano.nome} reprovado: " + "; ".join(problemas[:5]))
+    return medir(inst, plano)
+
+
+def gravar_plano(cfg: Config, inst: Instancia, plano: Plano) -> dict[str, float]:
+    """Confere o plano, grava as tabelas e devolve os indicadores."""
+    medidas = aprovar(inst, plano)
     for tabela in TABELAS_DO_PLANO:
         gravar_tabela(cfg, f"planos/{plano.nome}/{tabela}", getattr(plano, tabela))
     solucao = {k: v for k, v in plano.solucao.items() if k != "segundos"}
     resumo = {"nome": plano.nome, "hubs": plano.hubs, "solucao": solucao}
     gravar(cfg, f"planos/{plano.nome}/plano", resumo)
-    return medir(inst, plano)
+    return medidas
 
 
 def ler_plano(cfg: Config, nome: str) -> Plano:

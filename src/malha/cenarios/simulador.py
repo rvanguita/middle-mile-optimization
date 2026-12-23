@@ -5,13 +5,14 @@ partir de uma segunda-feira. As regras:
 
 - cada loja pede cada família uma vez por dia, em hora sorteada e em paletes inteiros;
 - as saídas seguem a grade do plano, e a carga entra por ordem de chegada;
+- numa linha com várias lojas, o veículo só para onde tem carga a deixar;
 - o que não cabe espera as próximas saídas; se passar do limite de espera, vai em viagem avulsa,
   mais cara;
 - o hub tem docas contadas, e quem chega com todas ocupadas espera;
 - com o hub parado, a carga dele vai direto do CD para a loja.
 
-Sem acaso, os pedidos são iguais todo dia e podem ser fracionados. Aí a simulação tem de repetir o
-custo e o prazo do plano, e é assim que ela é conferida.
+Sem acaso, a demanda entra por igual ao longo do dia e pode ser fracionada. Aí a simulação tem de
+repetir o custo e o prazo do plano, e é assim que ela é conferida.
 """
 
 from __future__ import annotations
@@ -23,11 +24,13 @@ import numpy as np
 import pandas as pd
 import simpy
 
-from malha.dominio import DIAS_DA_SEMANA, Instancia, Veiculo, espera_dias
-from malha.plano import Plano, prazos
+from malha.dominio import DIAS_DA_SEMANA, SEPARADOR, Instancia, Veiculo, espera_dias, paradas
+from malha.modelos.diretas import malha_de_hoje
+from malha.plano import Plano, e_hub, e_loja, prazos
 
 MIUDEZA = 1e-6
-RAZAO_AUREA = 0.6180339887498949  # espalha as horas do dia por igual quando não há sorteio
+RAZAO_AUREA = 0.6180339887498949  # espalha as saídas por igual quando não há sorteio
+PARTES_DO_DIA = 6  # sem sorteio, cada pedido diário vira estes, para a demanda entrar aos poucos
 
 
 def _lognormal(sorteio: np.random.Generator, cv: float, forma=None):
@@ -42,30 +45,31 @@ def sortear_pedidos(
     sorteio: np.random.Generator | None,
     sazonal: np.ndarray | None = None,
 ) -> pd.DataFrame:
-    """Um pedido por dia, loja e família: criado (dia), loja, familia e unidades."""
+    """Um pedido por dia, loja e família: criado (em dias), loja, familia e unidades."""
     regra = inst.cfg["simulacao"]
-    dias = semanas * DIAS_DA_SEMANA
+    partes = PARTES_DO_DIA if sorteio is None else 1
+    vezes = semanas * DIAS_DA_SEMANA * partes
     peso = np.array([f.peso_t for f in inst.familias.values()])
-    por_dia = inst.demanda.to_numpy() / peso / DIAS_DA_SEMANA
-    unidades = np.repeat(por_dia[:, :, None], dias, axis=2)
+    por_vez = inst.demanda.to_numpy() / peso / DIAS_DA_SEMANA / partes
+    unidades = np.repeat(por_vez[:, :, None], vezes, axis=2)
     if sazonal is not None:
-        unidades *= np.repeat(sazonal, DIAS_DA_SEMANA)
+        unidades *= np.repeat(sazonal, DIAS_DA_SEMANA * partes)
     if sorteio is None:
-        hora = (np.arange(dias) * RAZAO_AUREA) % 1 * np.ones_like(unidades)
+        hora = np.full_like(unidades, 0.5)
     else:
-        semana = _lognormal(sorteio, regra["variacao_da_semana"], (len(por_dia), semanas))
+        semana = _lognormal(sorteio, regra["variacao_da_semana"], (len(por_vez), semanas))
         unidades *= np.repeat(semana, DIAS_DA_SEMANA, axis=1)[:, None, :]
         unidades *= _lognormal(sorteio, regra["variacao_do_pedido"], unidades.shape)
         # Arredonda para palete inteiro sem mudar a média.
         unidades = np.floor(unidades + sorteio.random(unidades.shape))
         hora = sorteio.random(unidades.shape)
-    loja, familia, dia = np.nonzero(unidades > MIUDEZA)
+    loja, familia, vez = np.nonzero(unidades > MIUDEZA)
     pedidos = pd.DataFrame(
         {
-            "criado": dia + hora[loja, familia, dia],
+            "criado": (vez + hora[loja, familia, vez]) / partes,
             "loja": np.array(inst.lojas)[loja],
             "familia": np.array(list(inst.familias))[familia],
-            "unidades": unidades[loja, familia, dia],
+            "unidades": unidades[loja, familia, vez],
         }
     )
     return pedidos.sort_values(["criado", "loja", "familia"], ignore_index=True)
@@ -74,10 +78,10 @@ def sortear_pedidos(
 def promessa(inst: Instancia, plano: Plano) -> pd.Series:
     """Dias prometidos por loja e família: o pior prazo planejado mais a folga."""
     p = prazos(inst, plano)
-    dias = plano.frequencia.set_index(["origem", "destino"])["saidas"]
+    dias = plano.frequencia.set_index(["origem", "linha"])["saidas"]
     pior = [
         r.dias_pior_origem
-        + espera_dias(dias[r.origem, r.loja])
+        + espera_dias(dias[r.origem, r.linha])
         + (
             espera_dias(inst.cfg["servico"]["frequencia_transferencia"])
             if r.origem.startswith("hub_")
@@ -117,6 +121,7 @@ class Registro:
 
 
 Saida = tuple[list[Veiculo], float]  # a frota e quantos dias depois da saída anterior
+Trecho = tuple[str, str]  # origem e linha
 
 
 class Simulacao:
@@ -146,32 +151,29 @@ class Simulacao:
         self.volume = [f.volume_m3 for f in familia]
         self.longo = [f.longo for f in familia]
         self.loja = pedidos["loja"].tolist()
-        self.filas: dict[tuple[str, str], list[Lote]] = defaultdict(list)
+        self.familia = pedidos["familia"].tolist()
+        self.filas: dict[Trecho, list[Lote]] = defaultdict(list)
         self.a_chegar = self._encaminhar()
 
     # --- Quem leva o quê ----------------------------------------
 
-    def _encaminhar(self) -> dict[tuple[str, str], list[Lote]]:
+    def _encaminhar(self) -> dict[Trecho, list[Lote]]:
         """Põe cada pedido no primeiro trecho dele, do último criado para o primeiro."""
         cargas = self.plano.cargas
-        na_loja = cargas[cargas["destino"].str.startswith("loja_")]
-        origem = dict(
-            zip(
-                zip(na_loja["destino"], na_loja["familia"], strict=True),
-                na_loja["origem"],
-                strict=True,
-            )
-        )
-        no_hub = cargas[cargas["destino"].str.startswith("hub_")]
+        self.entrega: dict[tuple[str, str], Trecho] = {
+            (c.destino, c.familia): (c.origem, c.linha)
+            for c in cargas[e_loja(cargas["destino"])].itertuples()
+        }
+        no_hub = cargas[e_hub(cargas["destino"])]
         cotas: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
         for c in no_hub.itertuples():
             cotas[c.destino, c.familia][c.origem] = c.peso_t
         enviado: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: defaultdict(float))
-        trechos: dict[tuple[str, str], list[Lote]] = defaultdict(list)
+        trechos: dict[Trecho, list[Lote]] = defaultdict(list)
         p = self.pedidos
         colunas = (p["criado"], p["loja"], p["familia"], p["unidades"])
         for i, (criado, loja, familia, unidades) in enumerate(zip(*colunas, strict=True)):
-            de = origem[loja, familia]
+            de, linha = self.entrega[loja, familia]
             if de.startswith("hub_"):
                 # Vai para o CD mais atrasado em relação à parte dele no plano.
                 cota, feito = cotas[de, familia], enviado[de, familia]
@@ -179,12 +181,12 @@ class Simulacao:
                 feito[cd] += unidades
                 trechos[cd, de].append(Lote(i, unidades, criado))
             else:
-                trechos[de, loja].append(Lote(i, unidades, criado))
+                trechos[de, linha].append(Lote(i, unidades, criado))
         for lotes in trechos.values():
             lotes.reverse()
         return trechos
 
-    def _fila(self, trecho: tuple[str, str]) -> list[Lote]:
+    def _fila(self, trecho: Trecho) -> list[Lote]:
         """A fila do trecho, já com os pedidos criados até agora."""
         fila, futuros = self.filas[trecho], self.a_chegar.get(trecho)
         while futuros and futuros[-1].disponivel <= self.env.now:
@@ -197,9 +199,9 @@ class Simulacao:
         cargas = self.plano.cargas.assign(
             volume_m3=lambda c: c["peso_t"] * c["familia"].map(self._densidade)
         )
-        cargas = cargas.groupby(["origem", "destino"])[["peso_t", "volume_m3"]].sum()
-        dias = self.plano.frequencia.set_index(["origem", "destino"])["saidas"].to_dict()
-        por_trecho = self.plano.viagens.groupby(["origem", "destino"], sort=True)
+        cargas = cargas.groupby(["origem", "linha"])[["peso_t", "volume_m3"]].sum()
+        dias = self.plano.frequencia.set_index(["origem", "linha"])["saidas"].to_dict()
+        por_trecho = self.plano.viagens.groupby(["origem", "linha"], sort=True)
         for n, (trecho, viagens) in enumerate(por_trecho):
             contagem = dict(zip(viagens["veiculo"], viagens["por_semana"], strict=True))
             if trecho[1].startswith("loja_"):
@@ -332,42 +334,51 @@ class Simulacao:
 
     # --- Na estrada e nas docas ----------------------------------------
 
-    def _viagem(self, trecho, veiculo: Veiculo, atraso=0.0, carga=None, avulsa=False):
-        origem, destino = trecho
+    def _viagem(self, trecho: Trecho, veiculo: Veiculo, atraso=0.0, carga=None, avulsa=False):
+        origem, linha = trecho
         if atraso:
             yield self.env.timeout(atraso)
         if origem in self.docas:
             yield from self._doca(origem)
         if carga is None:
             carga, self.filas[trecho] = self._carregar(self._fila(trecho), veiculo)
+        if linha.startswith("loja_"):
+            com_carga = {self.loja[x.pedido] for x in carga}
+            linha = SEPARADOR.join(i for i in paradas(linha) if i in com_carga) or linha
         saida = self.env.now
-        dias = self.inst.transito(origem, destino)
+        fator = 1.0
         if self.sorteio is not None:
-            dias *= float(_lognormal(self.sorteio, self.regra["variacao_da_viagem"]))
+            fator = float(_lognormal(self.sorteio, self.regra["variacao_da_viagem"]))
+        chegadas = self._chegadas(origem, linha, saida, fator)
         numero = len(self.registro.viagens)
+        ultima = max(chegadas.values())
+        frete = self._frete(origem, linha, veiculo, avulsa)
         self.registro.viagens.append(
-            (
-                origem,
-                destino,
-                veiculo.id,
-                saida,
-                saida + dias,
-                avulsa,
-                *self._frete(trecho, veiculo, avulsa),
-            )
+            (origem, linha, veiculo.id, saida, ultima, avulsa, *frete),
         )
-        self.registro.remessas += [(numero, x.pedido, x.unidades) for x in carga]
-        if destino.startswith("loja_"):
+        self.registro.remessas += [
+            (numero, x.pedido, x.unidades, chegadas.get(self.loja[x.pedido], ultima)) for x in carga
+        ]
+        if linha.startswith("loja_"):
             return
-        yield self.env.timeout(dias)
-        if self._fechado(destino):
+        yield self.env.timeout(ultima - saida)
+        if self._fechado(linha):
             yield self.env.timeout(self.parada.fim - self.env.now)
-        yield from self._doca(destino)
+        yield from self._doca(linha)
         yield self.env.timeout(self.inst.cfg["servico"]["permanencia_hub_dias"])
         for x in carga:
-            self.filas[destino, self.loja[x.pedido]].append(
-                Lote(x.pedido, x.unidades, self.env.now)
-            )
+            entrega = self.entrega[self.loja[x.pedido], self.familia[x.pedido]]
+            self.filas[entrega].append(Lote(x.pedido, x.unidades, self.env.now))
+
+    def _chegadas(self, origem: str, linha: str, saida: float, fator: float) -> dict[str, float]:
+        """O dia em que o veículo chega a cada parada: estrada mais as descargas anteriores."""
+        dias, agora, de = {}, saida, origem
+        for lugar in paradas(linha):
+            agora += self.inst.transito(de, lugar) * fator
+            dias[lugar] = agora
+            agora += self.inst.descarga_dias
+            de = lugar
+        return dias
 
     def _doca(self, hub: str):
         """Espera uma doca livre. Ela fica ocupada enquanto o veículo carrega ou descarrega."""
@@ -381,15 +392,15 @@ class Simulacao:
         yield self.env.timeout(self.tempo_de_doca)
         self.docas[hub].release(vaga)
 
-    def _frete(self, trecho, veiculo: Veiculo, avulsa: bool) -> tuple[float, bool | None]:
+    def _frete(
+        self, origem: str, linha: str, veiculo: Veiculo, avulsa: bool
+    ) -> tuple[float, bool | None]:
         """R$ da viagem e se a volta foi vazia. Sem sortear a volta, usa o valor médio da régua."""
-        inst, custos = self.inst, self.inst.cfg["custos"]
         agio = 1 + (self.regra["agio_avulsa"] if avulsa else 0.0)
         if not self.volta_sorteada:
-            return inst.custo(*trecho, veiculo) * agio, None
-        vazia = bool(self.sorteio.random() < custos["retorno_vazio"])
-        pago = inst.km(*trecho) * (1 + custos["fator_retorno"] * vazia)
-        return (veiculo.ccd * pago + veiculo.cc) * agio, vazia
+            return self.inst.custo(origem, linha, veiculo) * agio, None
+        vazia = bool(self.sorteio.random() < self.inst.cfg["custos"]["retorno_vazio"])
+        return self.inst.custo(origem, linha, veiculo, float(vazia)) * agio, vazia
 
 
 COLUNAS_DE_VIAGEM = [
@@ -409,7 +420,7 @@ def tabelas(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """As viagens e as remessas da simulação, com peso e volume."""
     viagens = pd.DataFrame(r.viagens, columns=COLUNAS_DE_VIAGEM)
-    remessas = pd.DataFrame(r.remessas, columns=["viagem", "pedido", "unidades"])
+    remessas = pd.DataFrame(r.remessas, columns=["viagem", "pedido", "unidades", "chegada"])
     familia = pd.Series(pedidos["familia"].to_numpy()[remessas["pedido"]])
     for medida in ("peso_t", "volume_m3"):
         por_unidade = {f.id: getattr(f, medida) for f in inst.familias.values()}
@@ -431,7 +442,7 @@ def medir_simulacao(
     semanas = (fim - inicio) / DIAS_DA_SEMANA
     custos = inst.cfg["custos"]
     v = viagens[viagens["saida"].between(inicio, fim, inclusive="left")]
-    do_hub = v["origem"].str.startswith("hub_")
+    do_hub = e_hub(v["origem"])
     hubs = custos["hub_fixo_semana"] * len(plano.hubs)
     hubs += custos["hub_manuseio_t"] * v.loc[do_hub, "peso_t"].sum() / semanas
     capacidade_t = v["veiculo"].map(lambda x: inst.veiculos[x].carga_t)
@@ -439,18 +450,19 @@ def medir_simulacao(
     ocupacao = np.maximum(v["peso_t"] / capacidade_t, v["volume_m3"] / capacidade_m3)
 
     # As partes que chegaram à loja, dos pedidos criados no período.
-    na_loja = viagens["destino"].str.startswith("loja_").to_numpy()
+    na_loja = e_loja(viagens["destino"]).to_numpy()
     r = remessas[na_loja[remessas["viagem"]]]
-    r = r.assign(
-        chegada=viagens["chegada"].to_numpy()[r["viagem"]],
-        criado=pedidos["criado"].to_numpy()[r["pedido"]],
-    )
+    r = r.assign(criado=pedidos["criado"].to_numpy()[r["pedido"]])
     r = r[r["criado"].between(inicio, fim, inclusive="left")]
     entrega = r.groupby("pedido").agg(chegada=("chegada", "max"), entregues=("unidades", "sum"))
     p = pedidos[pedidos["criado"].between(inicio, fim, inclusive="left")].join(entrega)
-    dias = promessa(inst, plano).reindex(pd.MultiIndex.from_frame(p[["loja", "familia"]]))
-    no_prazo = p["chegada"] <= p["criado"] + dias.to_numpy() + MIUDEZA
     inteiro = p["entregues"] >= p["unidades"] - MIUDEZA
+
+    def otif(prometido: Plano) -> float:
+        """A parte dos pedidos que chega inteira até o dia prometido por este plano."""
+        dias = promessa(inst, prometido).reindex(pd.MultiIndex.from_frame(p[["loja", "familia"]]))
+        return float((inteiro & (p["chegada"] <= p["criado"] + dias.to_numpy() + MIUDEZA)).mean())
+
     esperas = [e for t, e in registro.filas_nas_docas if inicio <= t < fim]
     return {
         "custo": v["frete"].sum() / semanas + hubs,
@@ -460,6 +472,7 @@ def medir_simulacao(
         "toneladas": r["peso_t"].sum() / semanas,
         "ocupacao": float(ocupacao.mean()),
         "prazo_medio": float(np.average(r["chegada"] - r["criado"], weights=r["peso_t"])),
-        "otif": float((inteiro & no_prazo).mean()),
+        "otif": otif(plano),
+        "otif_na_promessa_de_hoje": otif(malha_de_hoje(inst)),
         "espera_na_doca_h": float(np.mean(esperas)) * 24 if esperas else 0.0,
     }

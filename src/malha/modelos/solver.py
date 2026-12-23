@@ -46,6 +46,26 @@ def novo_solver(threads: int = 1, **opcoes) -> Highs:
     return solver
 
 
+def abrir(
+    modelo: pyo.ConcreteModel, restricoes: pyo.Constraint, variaveis: pyo.Var
+) -> tuple[highspy.Highs, dict, dict]:
+    """O modelo dentro do HiGHS, para acrescentar colunas sem montá-lo de novo.
+
+    Devolve também a posição de cada restrição e de cada variável, pelos índices do Pyomo. Os mapas
+    são internos da interface do Pyomo; a versão dele é fixa, e um teste avisa se mudarem.
+    """
+    solver = novo_solver()
+    solver.set_instance(modelo)
+    highs = solver._solver_model
+    highs.setOptionValue("output_flag", False)
+    highs.setOptionValue("threads", 1)
+    highs.setOptionValue("random_seed", 0)
+    highs.setOptionValue("solver", "simplex")
+    linhas = {i: solver._pyomo_con_to_solver_con_map[c] for i, c in restricoes.items()}
+    colunas = {i: solver._pyomo_var_to_solver_var_map[id(v)] for i, v in variaveis.items()}
+    return highs, linhas, colunas
+
+
 def resolver(
     modelo: pyo.ConcreteModel,
     *,

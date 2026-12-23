@@ -41,15 +41,19 @@ def _plano(
         nome=nome,
         viagens=pd.DataFrame(
             [(cd, loja, v, n) for cd, loja, _, ns in linhas for v, n in ns.items()],
-            columns=["origem", "destino", "veiculo", "por_semana"],
+            columns=["origem", "linha", "veiculo", "por_semana"],
         ),
         cargas=pd.DataFrame(
-            [(cd, loja, f, inst.demanda.at[loja, f]) for cd, loja, fs, _ in linhas for f in fs],
-            columns=["origem", "destino", "familia", "peso_t"],
+            [
+                (cd, loja, loja, f, inst.demanda.at[loja, f])
+                for cd, loja, fs, _ in linhas
+                for f in fs
+            ],
+            columns=["origem", "linha", "destino", "familia", "peso_t"],
         ),
         frequencia=pd.DataFrame(
             [(cd, loja, saidas) for cd, loja, _, _ in linhas],
-            columns=["origem", "destino", "saidas"],
+            columns=["origem", "linha", "saidas"],
         ),
     ).sem_zeros()
 
@@ -75,7 +79,7 @@ def veiculo_certo(inst: Instancia) -> Plano:
     dias = inst.cfg["malha_atual"]["frequencia"]
     linhas = []
     for (cd, loja), fs in _por_trecho(inst).items():
-        padrao = next(p for p in gerar(inst, frotas, cd, loja, fs, (dias,)) if p.familias == fs)
+        padrao = next(p for p in gerar(inst, frotas, cd, loja, fs, (dias,)) if p.familias == (fs,))
         viagens = {v.id: n * dias for v, n in zip(inst.de_loja, padrao.por_dia, strict=True) if n}
         linhas.append((cd, loja, fs, viagens))
     return _plano("veiculo_certo", inst, linhas)

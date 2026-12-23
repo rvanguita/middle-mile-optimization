@@ -75,7 +75,7 @@ servico:
 limites:
   raio_do_hub_km: 700 # um hub só atende loja até esta distância
   capacidade_hub_t: 1200 # hipótese: por semana
-  paradas_por_rota: 3 # hipótese: mais que isso atrasa demais a última loja
+  paradas_por_rota: 3 # hipótese, de 1 a 3: mais que isso atrasa demais a última loja
   veiculos_por_entrega: 4 # hipótese: o máximo que uma loja recebe de uma origem no mesmo dia
   dias_por_semana: 6 # em que um veículo roda
   frota: { rodotrem: 12 } # hipótese: veículos disponíveis; o que não aparece não tem limite
@@ -89,6 +89,7 @@ malha_atual: # hipótese: tudo sai direto do CD, e cada estado compra cada famí
 
 solver:
   gap: 0.01 # para quando a solução está comprovadamente a 1% do ótimo
+  gap_com_rotas: 0.005 # o mesmo, entre as rotas escolhidas pela geração de colunas
   segundos: 600 # segurança: parar pelo relógio daria um resultado diferente a cada rodada
   threads: 1 # com 4, o HiGHS leva o mesmo tempo neste modelo
   processos: 3 # modelos resolvidos lado a lado; cada um usa perto de 650 MB
@@ -109,19 +110,24 @@ simulacao: # tudo aqui é hipótese
   replicas: 30
   processos: 6 # réplicas lado a lado
 
-cenarios: # o que a etapa de mesmo nome resolve de novo
+cenarios: # o que a etapa de mesmo nome resolve de novo, sempre com o modelo completo
   prazos: [2.5, 2.7, 3.1, 3.3, 3.5] # dias, em média; o de hoje e o livre entram sempre
+  quando_vale_o_hub: # todas as combinações
+    paradas_por_rota: [1, 2, 3]
+    hub_fixo_semana: [15000, 30000, 60000]
   sensibilidade: # cada item troca só o que mostra
     frete_menor: { nome: Frete 20% menor, custos: { reajuste_frete: 0.8 } }
     frete_maior: { nome: Frete 20% maior, custos: { reajuste_frete: 1.2 } }
-    demanda_menor: { nome: Demanda 10% menor, vezes_a_demanda: 0.9 }
+    demanda_metade: { nome: Metade da demanda, vezes_a_demanda: 0.5 }
     demanda_maior: { nome: Demanda 10% maior, vezes_a_demanda: 1.1 }
-    hub_barato: { nome: Custo fixo do hub pela metade, custos: { hub_fixo_semana: 30000 } }
-    hub_caro: { nome: Custo fixo do hub em dobro, custos: { hub_fixo_semana: 120000 } }
     volta_carregada: { nome: 4 em 10 viagens voltam vazias, custos: { retorno_vazio: 0.4 } }
     volta_vazia: { nome: Todas as viagens voltam vazias, custos: { retorno_vazio: 1.0 } }
     contagem_maior: { nome: CD Contagem 20% maior, cds: { contagem: { capacidade_t: 1260 } } }
     sem_folga: { nome: Veículos cheios até o limite, servico: { ocupacao_de_projeto: 1.0 } }
+  estresse: # só na simulação: o plano fica como está, e o dia a dia piora
+    demanda_acima: { nome: Demanda 10% acima do plano, vezes_a_demanda: 1.1 }
+    veiculo_falta: { nome: 1 em cada 10 veículos falta, simulacao: { falta_de_veiculo: 0.10 } }
+    estrada_incerta: { nome: Tempo de estrada 2 vezes mais variável, simulacao: { variacao_da_viagem: 0.30 } }
 
 historico:
   inicio: 2025-12-01 # uma segunda-feira
@@ -153,11 +159,11 @@ rapido: # `--rapido`: o caminho inteiro em um minuto, para a CI. Só o que muda;
   simulacao: { semanas_de_aquecimento: 2, semanas: 6, semanas_de_saida: 2, replicas: 4 }
   cenarios:
     prazos: [3.2]
+    quando_vale_o_hub: { paradas_por_rota: [1, 3], hub_fixo_semana: [10000] }
     sensibilidade:
       frete_menor: null
-      demanda_menor: null
+      demanda_metade: null
       demanda_maior: null
-      hub_barato: null
       volta_carregada: null
       volta_vazia: null
       contagem_maior: null

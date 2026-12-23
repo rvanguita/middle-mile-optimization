@@ -10,12 +10,15 @@ import re
 import unicodedata
 from dataclasses import dataclass, replace
 from functools import cached_property
+from itertools import pairwise
 
+import numpy as np
 import pandas as pd
 
 from malha.config import Config
 
 DIAS_DA_SEMANA = 7
+SEPARADOR = "+"  # entre as paradas de uma linha: "loja_bauru+loja_marilia"
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,11 @@ def apelido(nome: str) -> str:
     """'São José do Rio Preto' → 'sao_jose_do_rio_preto'."""
     sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "_", sem_acento.lower()).strip("_")
+
+
+def paradas(linha: str) -> tuple[str, ...]:
+    """Os lugares em que uma linha para, na ordem. A maioria tem um só."""
+    return tuple(linha.split(SEPARADOR))
 
 
 def espera_dias(saidas_por_semana: float) -> float:
@@ -119,22 +127,51 @@ class Instancia:
         """R$ de uma viagem de ida de `km`, pelo piso da ANTT."""
         return v.ccd * km * self._fator_km + v.cc
 
-    def custo(self, a: str, b: str, v: Veiculo) -> float:
-        return self.custo_km(self.km(a, b), v)
+    def custo(self, a: str, linha: str, v: Veiculo, vazia: float | None = None) -> float:
+        """R$ de uma viagem de `a` pelas paradas da linha. `vazia` é a parte da volta sem carga.
+
+        O CC do piso paga uma carga e uma descarga. Cada parada a mais é outra descarga: meio CC.
+        """
+        custos = self.cfg["custos"]
+        parte = custos["retorno_vazio"] if vazia is None else vazia
+        ida, volta = self.km_da_linha(a, linha)
+        pago = ida + custos["fator_retorno"] * parte * volta
+        return v.ccd * pago + v.cc * (1 + len(paradas(linha))) / 2
+
+    def km_da_linha(self, a: str, linha: str) -> tuple[float, float]:
+        """Da origem à última parada, e de volta."""
+        lugares = (a, *paradas(linha))
+        return sum(self.km(x, y) for x, y in pairwise(lugares)), self.km(lugares[-1], a)
+
+    def atrasos(self, a: str, linha: str) -> tuple[float, ...]:
+        """Os dias que cada parada espera a mais do que se o veículo fosse direto até ela."""
+        dias, chegada, de = [], 0.0, a
+        for loja in paradas(linha):
+            chegada += self.transito(de, loja)
+            dias.append(chegada - self.transito(a, loja))
+            chegada += self.descarga_dias
+            de = loja
+        return tuple(dias)
 
     @cached_property
     def km_por_dia(self) -> float:
         s = self.cfg["servico"]
         return s["velocidade_kmh"] * s["horas_por_dia"]
 
+    @cached_property
+    def descarga_dias(self) -> float:
+        """Carregar ou descarregar, em dias de trabalho do motorista."""
+        s = self.cfg["servico"]
+        return s["horas_por_parada"] / s["horas_por_dia"]
+
     def transito(self, a: str, b: str) -> float:
         """Dias de estrada."""
         return self.km(a, b) / self.km_por_dia
 
-    def ciclo(self, a: str, b: str) -> float:
-        """Dias em que uma viagem ocupa o veículo: ida, volta, carga e descarga."""
-        s = self.cfg["servico"]
-        return 2 * self.transito(a, b) + 2 * s["horas_por_parada"] / s["horas_por_dia"]
+    def ciclo(self, a: str, linha: str) -> float:
+        """Dias em que uma viagem ocupa o veículo: ida, volta, carga e descargas."""
+        tempo_parado = self.descarga_dias * (1 + len(paradas(linha)))
+        return sum(self.km_da_linha(a, linha)) / self.km_por_dia + tempo_parado
 
     def prazo_direto(self, cd: str, loja: str, frequencia: float) -> float:
         return espera_dias(frequencia) + self.transito(cd, loja)
@@ -203,6 +240,28 @@ def _locais(cfg: Config) -> pd.DataFrame:
     return pd.DataFrame.from_dict(linhas, orient="index").rename_axis("local")
 
 
+def distancias_da_fonte(cfg: Config) -> dict[tuple[int, int], float]:
+    pares = pd.read_csv(cfg.referencia / "distancias.csv")
+    return dict(zip(zip(pares["origem"], pares["destino"], strict=True), pares["km"], strict=True))
+
+
+def menores_distancias(cfg: Config) -> dict[tuple[int, int], float]:
+    """O menor caminho entre cada par, podendo passar por outra cidade da tabela.
+
+    A fonte traz o caminho mais rápido, que às vezes é mais longo do que ir por outra cidade. Sem
+    isto, uma viagem poderia ficar mais curta só por fazer uma parada no meio.
+    """
+    fonte = distancias_da_fonte(cfg)
+    codigos = sorted({c for par in fonte for c in par})
+    posicao = {c: n for n, c in enumerate(codigos)}
+    km = np.zeros((len(codigos), len(codigos)))
+    for (a, b), d in fonte.items():
+        km[posicao[a], posicao[b]] = km[posicao[b], posicao[a]] = d
+    for meio in range(len(codigos)):  # Floyd-Warshall
+        km = np.minimum(km, km[:, meio, None] + km[None, meio, :])
+    return {(a, b): round(float(km[posicao[a], posicao[b]]), 1) for a, b in fonte}
+
+
 def montar(cfg: Config, demanda: pd.DataFrame | None = None) -> Instancia:
     """A instância do config. Sem `demanda`, ela vem vazia: só a régua funciona."""
     locais = _locais(cfg)
@@ -210,8 +269,4 @@ def montar(cfg: Config, demanda: pd.DataFrame | None = None) -> Instancia:
     if demanda is None:
         lojas = locais.index[locais["papel"] == "loja"]
         demanda = pd.DataFrame(0.0, index=lojas, columns=list(familias))
-    pares = pd.read_csv(cfg.referencia / "distancias.csv")
-    distancias = dict(
-        zip(zip(pares["origem"], pares["destino"], strict=True), pares["km"], strict=True)
-    )
-    return Instancia(cfg, locais, familias, _veiculos(cfg), distancias, demanda)
+    return Instancia(cfg, locais, familias, _veiculos(cfg), menores_distancias(cfg), demanda)

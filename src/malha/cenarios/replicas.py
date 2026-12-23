@@ -20,7 +20,7 @@ def parada_no_meio(inst: Instancia, hub: str) -> Parada:
 
 
 def replica(
-    inst: Instancia, plano: Plano, numero: int, parada: Parada | None, fechado: bool
+    inst: Instancia, plano: Plano, caso: str, parada: Parada | None, fechado: bool, numero: int
 ) -> list[dict]:
     """Uma réplica: os indicadores do período e, se há `parada`, os da semana dela e da seguinte.
 
@@ -45,10 +45,10 @@ def replica(
         janelas["parada"] = (parada.inicio, parada.fim + DIAS_DA_SEMANA)
     return [
         {
+            "caso": caso,
             "plano": plano.nome,
             "replica": numero,
             "janela": janela,
-            "hub_fechado": fechado,
             **medir_simulacao(inst, plano, pedidos, registro, *limites),
         }
         for janela, limites in janelas.items()
@@ -56,7 +56,7 @@ def replica(
 
 
 def t_de_student(graus: int, confianca: float = 0.95) -> float:
-    """Quantil bilateral, pela expansão de Cornish-Fisher. Erra menos de 0,01 a partir de 5 graus."""
+    """Quantil dos dois lados, pela expansão de Cornish-Fisher."""
     z = NormalDist().inv_cdf(0.5 + confianca / 2)
     n = graus
     return (

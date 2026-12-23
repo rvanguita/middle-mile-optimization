@@ -16,7 +16,7 @@ from malha.modelos.diretas import veiculo_certo
 from malha.modelos.padroes import Frotas, gerar
 from malha.modelos.solver import novo_solver, resolver
 from malha.modelos.transporte import frete_por_t
-from malha.plano import trechos
+from malha.plano import linhas
 
 FOLGA = 1e-6
 
@@ -77,8 +77,8 @@ def da_malha(inst: Instancia) -> Localizacao:
     frotas = Frotas(inst)
     frequencias = tuple(inst.cfg["servico"]["frequencias"])
     peso = inst.demanda.sum(axis=1).to_numpy()
-    t = trechos(inst, veiculo_certo(inst))
-    sem_hub = t.groupby("destino")["frete"].sum().reindex(inst.lojas).to_numpy()
+    hoje = linhas(inst, veiculo_certo(inst))
+    sem_hub = hoje.groupby("linha")["frete"].sum().reindex(inst.lojas).to_numpy()
     custo = np.empty((len(inst.lojas), len(inst.hubs) + 1))
     custo[:, -1] = sem_hub
     for j, hub in enumerate(inst.hubs):
@@ -97,7 +97,7 @@ def da_malha(inst: Instancia) -> Localizacao:
                 custo[i, j] = 10 * sem_hub[i]  # nunca compensa
                 continue
             completos = gerar(inst, frotas, hub, loja, familias, frequencias)
-            entrega = min(p.frete for p in completos if len(p.familias) == len(familias))
+            entrega = min(p.frete for p in completos if len(p.familias[0]) == len(familias))
             entrada = sum(ate_o_hub[f] * inst.demanda.at[loja, f] for f in familias)
             custo[i, j] = entrada + entrega + inst.cfg["custos"]["hub_manuseio_t"] * peso[i]
     n = len(inst.hubs)

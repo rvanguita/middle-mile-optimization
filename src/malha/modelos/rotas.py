@@ -1,7 +1,10 @@
 """Roteirização com frota heterogênea (exercício 5): quando compensa mais de uma parada por viagem.
 
-A volta ao ponto de partida custa menos que a ida, como na régua de `malha.dominio`. Por isso a
-matriz de distâncias é assimétrica, e uma rota de uma parada custa o mesmo que no modelo integrado.
+É a versão "rotas depois": as cargas já estão decididas, e só falta juntar as viagens. A volta ao
+ponto de partida custa menos que a ida, como na régua de `malha.dominio`; por isso a matriz de
+distâncias é assimétrica. Cada parada custa meio CC, e a carga na origem, a outra metade: no PyVRP,
+a parada vira uma unidade de duração. Assim, uma rota custa o mesmo que no modelo integrado.
+
 O PyVRP só trabalha com números inteiros: distância em hectômetros, custo em milésimos de real e
 carga em quilos e litros.
 """
@@ -13,16 +16,16 @@ from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 from pyvrp import Model, PenaltyParams, Route, Solution, SolveParams
 from pyvrp.stop import MaxIterations
 
-from malha.dominio import Instancia, Veiculo
+from malha.dominio import SEPARADOR, Instancia, paradas
+from malha.plano import Plano, e_loja, linhas
 
 FOLGA = 1e-9
 MIL = 1000  # toneladas → quilos, m³ → litros, e quanto uma parada pesa no limite de paradas
-PENALIDADE_MAXIMA = (
-    10_000_000.0  # por quilo ou litro a mais; precisa pesar mais que o frete da rota
-)
+PENALIDADE_MAXIMA = 1e7  # por quilo ou litro a mais; precisa pesar mais que o frete da rota
 
 
 @dataclass(frozen=True)
@@ -36,21 +39,11 @@ class Entrega:
 
 
 @dataclass(frozen=True)
-class Rota:
-    veiculo: str
-    lojas: tuple[str, ...]
-    peso_t: float
-    volume_m3: float
-    km_carregado: float
-    km_de_volta: float
-    frete: float
-
-
-@dataclass(frozen=True)
 class _Tipo:
     capacidade: list[int]
     custo_fixo: int
     custo_da_distancia: int
+    custo_da_parada: int = 0
 
 
 def _rotear(
@@ -65,7 +58,7 @@ def _rotear(
     pontos = [m.add_location(0, 0) for _ in range(len(distancia))]
     origem = m.add_depot(pontos[0])
     for ponto, entrega in zip(pontos[1:], entregas, strict=True):
-        m.add_client(ponto, delivery=entrega)
+        m.add_client(ponto, delivery=entrega, service_duration=1)
     for t in tipos:
         m.add_vehicle_type(
             num_available=len(entregas),
@@ -74,6 +67,7 @@ def _rotear(
             end_depot=origem,
             fixed_cost=t.custo_fixo,
             unit_distance_cost=t.custo_da_distancia,
+            unit_duration_cost=t.custo_da_parada,
         )
     for i, de in enumerate(pontos):
         for j, para in enumerate(pontos):
@@ -102,7 +96,9 @@ def _mais_barato(cliente: int, dados) -> int:
     """O tipo de veículo da rota mais barata que atende só este cliente."""
     rotas = {t: Route(dados, [cliente], t) for t in range(dados.num_vehicle_types)}
     viaveis = {
-        t: r.distance_cost() + r.fixed_vehicle_cost() for t, r in rotas.items() if r.is_feasible()
+        t: r.distance_cost() + r.duration_cost() + r.fixed_vehicle_cost()
+        for t, r in rotas.items()
+        if r.is_feasible()
     }
     if not viaveis:
         raise RuntimeError("há uma entrega que não cabe em nenhum veículo")
@@ -111,8 +107,8 @@ def _mais_barato(cliente: int, dados) -> int:
 
 def rotear(
     inst: Instancia, origem: str, entregas: list[Entrega], iteracoes: int, semente: int = 0
-) -> list[Rota]:
-    """As rotas de um dia que entregam tudo com o menor frete."""
+) -> list[tuple[str, str]]:
+    """As rotas de um dia que entregam tudo com o menor frete: a linha e o veículo de cada uma."""
     custos, limites = inst.cfg["custos"], inst.cfg["limites"]
     uso = inst.cfg["servico"]["ocupacao_de_projeto"]
     volta = custos["fator_retorno"] * custos["retorno_vazio"]
@@ -128,36 +124,61 @@ def rotear(
                 int(uso * v.carga_t * MIL + FOLGA) if v.longo else 0,
                 limites["paradas_por_rota"] * MIL,
             ],
-            custo_fixo=round(v.cc * MIL),
+            custo_fixo=round(v.cc * MIL / 2),
             custo_da_distancia=round(v.ccd * MIL / 10),
+            custo_da_parada=round(v.cc * MIL / 2),
         )
         for v in inst.de_loja
     ]
     cargas = [
         [int(e.peso_t * MIL), int(e.volume_m3 * MIL), int(e.longo_t * MIL), MIL] for e in entregas
     ]
-    rotas = []
-    for tipo, clientes in _rotear(cargas, distancia, tipos, iteracoes, semente):
-        paradas = [entregas[c] for c in clientes]
-        rotas.append(_medir(inst, origem, inst.de_loja[tipo], paradas))
-    return sorted(rotas, key=lambda r: r.lojas)
+    return sorted(
+        (SEPARADOR.join(entregas[c].loja for c in clientes), inst.de_loja[tipo].id)
+        for tipo, clientes in _rotear(cargas, distancia, tipos, iteracoes, semente)
+    )
 
 
-def _medir(inst: Instancia, origem: str, v: Veiculo, paradas: list[Entrega]) -> Rota:
-    """Custo e distância refeitos com a régua, sem os arredondamentos do roteirizador."""
-    custos = inst.cfg["custos"]
-    caminho = [origem, *(p.loja for p in paradas)]
-    carregado = sum(inst.km(a, b) for a, b in pairwise(caminho))
-    de_volta = inst.km(caminho[-1], origem)
-    pago = carregado + custos["fator_retorno"] * custos["retorno_vazio"] * de_volta
-    return Rota(
-        veiculo=v.id,
-        lojas=tuple(p.loja for p in paradas),
-        peso_t=sum(p.peso_t for p in paradas),
-        volume_m3=sum(p.volume_m3 for p in paradas),
-        km_carregado=carregado,
-        km_de_volta=de_volta,
-        frete=v.ccd * pago + v.cc,
+def roteirizar(inst: Instancia, plano: Plano, iteracoes: int, semente: int = 0) -> Plano:
+    """O mesmo plano, com as lojas que saem da mesma origem nos mesmos dias juntas em rotas.
+
+    Só mexe nas linhas de um veículo por dia: as outras já enchem mais de um. Não olha o prazo.
+    """
+    t = linhas(inst, plano)
+    t = t[e_loja(t["linha"]) & (t["viagens"] == t["saidas"])]
+    c = plano.cargas.assign(
+        volume_m3=lambda x: x["peso_t"] * x["familia"].map(lambda f: inst.familias[f].m3_por_t),
+        longo_t=lambda x: x["peso_t"].where(x["familia"].map(lambda f: inst.familias[f].longo), 0),
+    )
+    medidas = ["peso_t", "volume_m3", "longo_t"]
+    por_loja = c.groupby(["origem", "linha", "destino"])[medidas].sum()
+    nova: dict[tuple[str, str], str] = {}  # origem e loja → linha
+    viagens, saidas = [], []
+    for (origem, dias), grupo in t.groupby(["origem", "saidas"]):
+        entregas = [
+            Entrega(loja, *(por_loja.loc[(origem, linha, loja)] / dias))
+            for linha in grupo["linha"]
+            for loja in paradas(linha)
+        ]
+        for linha, veiculo in rotear(inst, origem, entregas, iteracoes, semente):
+            nova |= {(origem, loja): linha for loja in paradas(linha)}
+            viagens.append((origem, linha, veiculo, dias))
+            saidas.append((origem, linha, dias))
+    antigas = set(zip(t["origem"], t["linha"], strict=True))
+
+    def trocar(tabela: pd.DataFrame, linhas_novas: list[tuple]) -> pd.DataFrame:
+        fica = [x not in antigas for x in zip(tabela["origem"], tabela["linha"], strict=True)]
+        return pd.concat(
+            [tabela[fica], pd.DataFrame(linhas_novas, columns=tabela.columns)], ignore_index=True
+        )
+
+    onde = zip(plano.cargas["origem"], plano.cargas["destino"], plano.cargas["linha"], strict=True)
+    return Plano(
+        nome=f"{plano.nome}_rotas",
+        viagens=trocar(plano.viagens, viagens),
+        cargas=plano.cargas.assign(linha=[nova.get((o, d), antiga) for o, d, antiga in onde]),
+        frequencia=trocar(plano.frequencia, saidas),
+        hubs=plano.hubs,
     )
 
 

@@ -9,27 +9,27 @@ import duckdb
 import pandas as pd
 
 from malha.config import Config
-from malha.dominio import Instancia
+from malha.dominio import Familia, Instancia
 from malha.etapas.comum import gravar, gravar_tabela, ler_plano, operacao
-from malha.modelos.cargas import Item, cabem, exato, heuristica, limite_inferior
+from malha.etapas.malha import FINAL
+from malha.modelos.cargas import FOLGA, Item, cabem, exato, heuristica, limite_inferior
 from malha.paralelo import em_paralelo
-from malha.plano import Plano
+from malha.plano import Plano, e_loja
 
-PLANOS = ("direta", "hubs")
+POR = ["origem", "linha"]
+
+PLANOS = ("direta", "hubs", FINAL)
 
 
 def executar(cfg: Config) -> None:
     inst = operacao(cfg)
     processos = 2 * cfg["solver"]["processos"]
     semana, pedidos = _semana_de_pico(cfg)
-    linhas = em_paralelo(_empacotar, [(inst, *grupo) for grupo in pedidos], processos)
-    cargas = pd.DataFrame(linhas)
+    cargas = pd.DataFrame(em_paralelo(_empacotar, [(inst, *g) for g in pedidos], processos))
     gravar_tabela(cfg, "cargas", cargas)
 
-    planos = [ler_plano(cfg, nome) for nome in PLANOS]
-    inteiros = dict(
-        zip(PLANOS, em_paralelo(_em_paletes, [(inst, p) for p in planos], 2), strict=True)
-    )
+    planos = [(inst, ler_plano(cfg, nome)) for nome in PLANOS]
+    inteiros = dict(zip(PLANOS, em_paralelo(_em_paletes, planos, processos), strict=True))
     acima = cargas["frete_heuristica"] / cargas["frete_exato"] - 1
     gravar(
         cfg,
@@ -50,9 +50,8 @@ def executar(cfg: Config) -> None:
     )
     print(f"{len(cargas)} cargas; heurística {acima.mean():.1%} acima do exato, em média")
     for nome, r in inteiros.items():
-        print(
-            f"{nome}: {r['cabem']} de {r['trechos']} trechos cabem com tudo arredondado para cima"
-        )
+        print(f"{nome}: de {r['linhas']} linhas, {r['cabem_no_dia']} no pior dia", end="")
+        print(f" e {r['cabem_na_semana']} na semana cabem em paletes inteiros")
 
 
 def _semana_de_pico(cfg: Config) -> tuple[int, list[tuple[str, str, dict[str, int]]]]:
@@ -93,28 +92,29 @@ def _empacotar(inst: Instancia, origem: str, loja: str, unidades: dict[str, int]
     }
 
 
-def _em_paletes(inst: Instancia, plano: Plano) -> dict:
-    """Cada dia de entrega do plano leva paletes inteiros?
+def _em_paletes(inst: Instancia, plano: Plano) -> dict[str, int]:
+    """Quantas linhas de loja levam paletes inteiros.
 
-    O plano divide a demanda da semana em partes iguais. Aqui cada família do dia sobe para o
-    palete inteiro seguinte, todas ao mesmo tempo: é o pior dia possível da grade.
+    O plano divide a demanda da semana em partes iguais. No pior dia, cada família de cada loja sobe
+    para o palete seguinte, todas ao mesmo tempo. Na semana, só o total de cada uma sobe.
     """
-    dias = plano.frequencia.set_index(["origem", "destino"])["saidas"]
-    entregas = plano.viagens[plano.viagens["destino"].str.startswith("loja_")]
-    cargas = plano.cargas.groupby(["origem", "destino"])
-    fora = []
-    trechos = entregas.groupby(["origem", "destino"])
-    for trecho, v in trechos:
-        n = int(dias[trecho])
-        frota = Counter(
-            {inst.veiculos[x]: k // n for x, k in zip(v["veiculo"], v["por_semana"], strict=True)}
-        )
-        itens = [
-            Item(
-                inst.familias[c.familia], math.ceil(c.peso_t / n / inst.familias[c.familia].peso_t)
+    dias = plano.frequencia.set_index(POR)["saidas"]
+    cargas = plano.cargas.groupby(POR)
+    linhas = plano.viagens[e_loja(plano.viagens["linha"])].groupby(POR)
+    contagem = {"linhas": len(linhas), "cabem_no_dia": 0, "cabem_na_semana": 0}
+    for linha, v in linhas:
+        n = int(dias[linha])
+        c = cargas.get_group(linha)
+        familias = [inst.familias[f] for f in c["familia"]]
+        for nome, partes in (("cabem_no_dia", n), ("cabem_na_semana", 1)):
+            unidades: Counter[Familia] = Counter()
+            for f, t in zip(familias, c["peso_t"], strict=True):
+                unidades[f] += math.ceil(t / partes / f.peso_t - FOLGA)
+            frota = Counter(
+                {
+                    inst.veiculos[x]: k // partes
+                    for x, k in zip(v["veiculo"], v["por_semana"], strict=True)
+                }
             )
-            for c in cargas.get_group(trecho).itertuples()
-        ]
-        if not cabem(itens, frota):
-            fora.append(trecho)
-    return {"trechos": len(trechos), "cabem": len(trechos) - len(fora)}
+            contagem[nome] += cabem([Item(f, k) for f, k in unidades.items()], frota)
+    return contagem

@@ -1,33 +1,61 @@
-"""Padrões de entrega: as formas de abastecer uma loja, com o custo já calculado.
+"""Padrões de entrega: as formas de abastecer uma ou mais lojas, com o custo já calculado.
 
-Um padrão junta uma loja, uma origem (CD ou hub), um conjunto de famílias e uma grade: quantos dias
-de entrega por semana e que veículos vão em cada dia. Os veículos são os mesmos em todos os dias,
-para que nenhum deles saia sem espaço. A melhor frota de cada grade sai por enumeração. O modelo
-integrado só escolhe entre padrões, e por isso tem um limite inferior muito mais forte do que se
-decidisse as viagens de cada trecho.
+Um padrão junta uma origem (CD ou hub), as lojas em que o veículo para, as famílias que cada uma
+recebe e uma grade: quantos dias de entrega por semana e que veículos vão em cada dia. Os veículos
+são os mesmos em todos os dias, para que nenhum deles saia sem espaço. O modelo integrado só escolhe
+entre padrões, e por isso tem um limite inferior muito mais forte do que se decidisse as viagens de
+cada trecho.
+
+Os padrões de uma loja são todos gerados aqui, com a melhor frota de cada um por enumeração. Os de
+mais de uma loja são muitos: `malha.modelos.colunas` cria só os que podem melhorar a solução.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import combinations, product
 from typing import NamedTuple
 
 import numpy as np
 
-from malha.dominio import Instancia
+from malha.dominio import SEPARADOR, Instancia
 
 FOLGA = 1e-9
 
 
 class Padrao(NamedTuple):
-    loja: str
     origem: str
-    familias: tuple[str, ...]
+    lojas: tuple[str, ...]  # na ordem das paradas
+    familias: tuple[tuple[str, ...], ...]  # o que cada loja recebe
     frequencia: int  # dias de entrega por semana
     por_dia: tuple[int, ...]  # veículos em cada dia, na ordem de `Instancia.de_loja`
-    peso_t: float  # por semana
-    volume_m3: float  # por semana
+    peso_t: tuple[float, ...]  # por semana, em cada loja
     frete: float  # R$ por semana
+
+    @property
+    def linha(self) -> str:
+        return SEPARADOR.join(self.lojas)
+
+
+def rota(
+    inst: Instancia,
+    origem: str,
+    entregas: Sequence[tuple[str, tuple[str, ...]]],
+    frequencia: int,
+    veiculo: int,
+) -> Padrao:
+    """Um padrão com um veículo por dia, que para em cada loja de `entregas`, na ordem."""
+    lojas = tuple(loja for loja, _ in entregas)
+    frete = inst.custo(origem, SEPARADOR.join(lojas), inst.de_loja[veiculo])
+    return Padrao(
+        origem=origem,
+        lojas=lojas,
+        familias=tuple(familias for _, familias in entregas),
+        frequencia=frequencia,
+        por_dia=tuple(int(n == veiculo) for n in range(len(inst.de_loja))),
+        peso_t=tuple(float(sum(inst.demanda.at[i, f] for f in fs)) for i, fs in entregas),
+        frete=frequencia * frete,
+    )
 
 
 class Frotas:
@@ -81,7 +109,7 @@ def gerar(
     familias: tuple[str, ...],
     frequencias: tuple[int, ...],
 ) -> list[Padrao]:
-    """Os padrões de uma origem para uma loja, para todo subconjunto não vazio de `familias`."""
+    """Os padrões de uma origem para uma loja só, para todo subconjunto não vazio de `familias`."""
     demanda = inst.demanda.loc[loja]
     familias = tuple(f for f in familias if demanda[f] > FOLGA)
     grupos = [g for n in range(1, len(familias) + 1) for g in combinations(familias, n)]
@@ -114,8 +142,6 @@ def gerar(
                 mais_barato[g] = frete
                 por_dia = tuple(int(n) for n in frotas.por_dia[c])
                 padroes.append(
-                    Padrao(
-                        loja, origem, grupos[g], f, por_dia, float(peso[g]), float(volume[g]), frete
-                    )
+                    Padrao(origem, (loja,), (grupos[g],), f, por_dia, (float(peso[g]),), frete)
                 )
     return padroes

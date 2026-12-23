@@ -20,3 +20,8 @@ def em_paralelo(funcao: Callable[..., Any], entradas: Iterable[tuple], maximo: i
         return [funcao(*e) for e in entradas]
     with ProcessPoolExecutor(processos, mp_context=get_context("forkserver")) as fila:
         return [f.result() for f in [fila.submit(funcao, *e) for e in entradas]]
+
+
+def rodar(funcao: Callable[..., Any], *argumentos: Any) -> Any:
+    """Para juntar funções diferentes numa só chamada de `em_paralelo`."""
+    return funcao(*argumentos)
