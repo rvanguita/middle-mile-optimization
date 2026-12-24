@@ -83,7 +83,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
   fixa e erros inseridos de propósito, listados num gabarito.
 - **RF-03** [mínima] Limpeza em SQL que acha os erros do gabarito e registra o que fez com cada um.
 - **RF-04** [mínima] Diagnóstico em SQL: matriz origem–destino, custo por tonelada e por viagem,
-  ocupação, quilômetros vazios, prazo, OTIF, fluxos ruins e oportunidades de consolidação.
+  ocupação, quilômetros vazios, prazo, OTIF, fluxos ruins, oportunidades de consolidação e as medidas de
+  acompanhamento por CD e por semana.
 - **RF-05** [mínima] Problema de transporte em Pyomo, com os preços-sombra da capacidade dos CDs.
 - **RF-06** [mínima] Localização de hubs com capacidade, conferida nas 37 instâncias da OR-Library.
 - **RF-07** [completa] Decomposição de Benders para o mesmo problema, com o mesmo ótimo.
@@ -130,7 +131,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 7. Sem variabilidade, a simulação repete o plano: o mesmo custo (com hubs, a menos de 0,5%) e menos de 0,1
    dia de diferença no prazo médio.
 8. O conferidor aprova todos os planos publicados.
-9. A CI passa: estilo, testes, imagem e a versão reduzida.
+9. A CI passa: estilo, testes, imagem, a versão reduzida e os resultados refeitos em outra máquina, menos
+   os cenários.
 
 ## 9. Métricas medidas e publicadas
 
@@ -191,8 +193,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 ## 13. Entrada no portfólio
 
 - **Condição:** repositório público, com a versão mínima pronta e a CI verde.
-- **Tipo de resultado:** a definir na entrada. Os valores em reais são de uma operação hipotética; o que
-  é medido é a prova dos métodos (ótimos reproduzidos e distância até o ótimo).
+- **Tipo de resultado:** `arquitetura`. Os valores em reais são de uma operação hipotética; o que é medido
+  é a prova dos métodos (ótimos reproduzidos e distância até o ótimo).
 - **Ressalva literal:** "operação hipotética sobre distâncias, piso de frete e limites de peso públicos".
 
 ## 14. Decisões tomadas antes do código

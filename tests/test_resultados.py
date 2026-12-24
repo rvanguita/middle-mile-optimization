@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import pandas as pd
 import pytest
 
 from conftest import RAIZ, prosa
+from malha.cenarios.simulador import promessa
 from malha.conferidor import conferir
 from malha.config import Config
 from malha.dominio import Instancia
@@ -14,7 +16,7 @@ from malha.etapas.comum import ler_plano, operacao
 from malha.plano import medir
 from malha.relatorio.blocos import Resultados
 from malha.relatorio.estilo import PASSOS
-from malha.relatorio.powerbi import montar_estrela
+from malha.relatorio.powerbi import exportar, montar_estrela
 
 PLANOS = sorted(p.name for p in (RAIZ / "data" / "resultados" / "planos").iterdir())
 
@@ -87,7 +89,33 @@ def test_as_partes_do_custo_somam_o_total(r):
         assert sum(m[p] for p in partes) == pytest.approx(m["custo"]), nome
 
 
+def test_nenhuma_solucao_parou_pelo_relogio(cfg, r):
+    """Quem para pelo relógio pode dar outra malha em outra rodada ou em outra máquina."""
+    na_malha = {nome: m for nome, m in r.planos.items() if "gap" in m}
+    nos_cenarios = r.json("cenarios")["solucoes"]
+    assert set(na_malha) == {"direta", "hubs", "localizacao", "completa"}
+    casos = cfg["cenarios"]
+    grade = [len(x) for x in casos["quando_vale_o_hub"].values()]
+    # A grade tem duas malhas que já estão em `na_malha`, e a curva, uma sem limite de prazo.
+    assert len(nos_cenarios) == (
+        len(casos["prazos"]) + 1 + len(casos["sensibilidade"]) + grade[0] * grade[1] - 2
+    )
+    for nome, m in (na_malha | nos_cenarios).items():
+        assert m["parou_no_tempo"] is False, nome
+        assert m.get("parou_no_tempo_sem_hub", False) is False, nome
+
+
 # --- Power BI ------------------------------------------------------------------------------------
+
+
+def test_os_csvs_publicados_sao_os_que_os_resultados_geram(cfg, tmp_path):
+    exportar(cfg, tmp_path)
+    novos, publicados = (
+        {a.name: a.read_text(encoding="utf-8") for a in pasta.glob("*.csv")}
+        for pasta in (tmp_path, cfg.powerbi)
+    )
+    assert set(novos) == set(publicados)
+    assert [nome for nome in novos if novos[nome] != publicados[nome]] == []
 
 
 def test_modelo_estrela_fecha_com_os_planos(cfg, r):
@@ -127,6 +155,23 @@ def test_toda_chave_do_fato_existe_na_dimensao(cfg, fato, coluna, dimensao, chav
 
 def _otif(r: Resultados, caso: str, plano: str = "completa") -> float:
     return r.json("cenarios")["simulacao"]["casos"][caso][plano]["otif"]["media"]
+
+
+def _acima(r: Resultados, caso: str, plano: str, cd: str = "cd_contagem") -> float:
+    """Em que parte das semanas o CD expede mais do que o limite dele."""
+    medidas = r.json("cenarios")["simulacao"]["casos"][caso][plano]
+    return medidas["acima_da_capacidade"][cd]["media"]
+
+
+def _uso(r: Resultados, plano: str) -> pd.Series:
+    """A carga de cada CD no plano, em parte da capacidade dele."""
+    carga = r.tabela(f"planos/{plano}/cargas").groupby("origem")["peso_t"].sum()
+    limite = {f"cd_{c}": d["capacidade_t"] for c, d in r.cfg["cds"].items()}
+    return carga[list(limite)] / pd.Series(limite)
+
+
+def _promessa_media(r: Resultados, plano: str) -> float:
+    return promessa(operacao(r.cfg), ler_plano(r.cfg, plano)).mean()
 
 
 def _casos(r: Resultados):
@@ -219,6 +264,29 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         _otif(r, "normal") - _otif(r, c) < 0.015 for c in ("veiculo_falta", "estrada_incerta")
     ),
     "demanda acima do plano afeta": lambda r: _otif(r, "normal") - _otif(r, "demanda_acima") > 0.05,
+    "só parece aguentar melhor a demanda extra porque promete prazos mais longos": lambda r: (
+        _otif(r, "demanda_acima", "hubs") > _otif(r, "demanda_acima")
+        and _promessa_media(r, "hubs") > _promessa_media(r, "completa")
+    ),
+    "Com a mesma promessa para todas, ela fica atrás da proposta": lambda r: all(
+        casos["hubs"]["otif_na_promessa_de_hoje"]["ate"]
+        < casos["completa"]["otif_na_promessa_de_hoje"]["de"]
+        for casos in (
+            r.json("cenarios")["simulacao"]["casos"][c] for c in ("normal", "demanda_acima")
+        )
+    ),
+    "Contagem é o ponto fraco das duas malhas, e a proposta pede um pouco mais dele": lambda r: (
+        all(_uso(r, p).idxmax() == "cd_contagem" for p in ("hoje", "completa"))
+        and 0 < (_uso(r, "completa") - _uso(r, "hoje"))["cd_contagem"] < 0.05
+        and _acima(r, "normal", "completa") > _acima(r, "normal", "hoje")
+    ),
+    "os excessos aparecem menos que no exercício 1": lambda r: all(
+        _acima(r, "normal", "hoje", g.origem) <= g.semanas_acima / r.cfg["historico"]["semanas"]
+        for g in r.tabela("gargalos").itertuples()
+    ),
+    "Com demanda acima do plano ele não daria conta": lambda r: all(
+        _acima(r, "demanda_acima", p) > 0.9 for p in ("hoje", "completa")
+    ),
     # Estudo, parte 2
     "mais da metade do frete paga espaço vazio": lambda r: (
         r.json("diagnostico")["fluxos"]["parte_do_frete_no_vazio"] > 0.5
@@ -228,7 +296,7 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         and r.planos[p]["custo"] > r.planos["completa"]["custo"]
         for p in ("hubs", "localizacao")
     ),
-    "O prazo médio fica igual, mas não para cada loja": lambda r: (
+    "No plano, o prazo médio fica igual, mas não para cada loja": lambda r: (
         abs(r.planos["completa"]["prazo_medio"] - r.planos["hoje"]["prazo_medio"]) < 0.1
     ),
     "sobre a malha de hoje quase não se mexe com o frete, com a volta vazia ou com": lambda r: (
@@ -258,6 +326,15 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
     ),
     "Cerca de metade das lojas espera mais": lambda r: (
         0.4 <= r.json("malha")["lojas"]["mais_lentas"] / r.json("dados")["lojas"] <= 0.6
+    ),
+    "sobe um pouco na simulação: com o veículo mais cheio": lambda r: (
+        (d := r.json("cenarios")["simulacao"]["final_menos_hoje"]["prazo_medio"])["de"] > 0
+        and d["ate"] < 0.2
+        and r.planos["completa"]["ocupacao"] > r.planos["hoje"]["ocupacao"]
+    ),
+    "O CD Contagem é o primeiro a olhar: ele já trabalha perto do limite": lambda r: (
+        r.tabela("gargalos").iloc[0]["origem"] == "cd_contagem"
+        and r.tabela("gargalos").iloc[0]["uso_medio"] > 0.9
     ),
     "a pior entrega demora mais do que hoje": lambda r: (
         r.planos["completa"]["prazo_maximo"] > r.planos["hoje"]["prazo_maximo"]

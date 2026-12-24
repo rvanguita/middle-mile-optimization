@@ -438,6 +438,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.103846,
+              "de": 0.080858,
+              "ate": 0.126834
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "direta": {
@@ -475,6 +497,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.411538,
+              "de": 0.378197,
+              "ate": 0.44488
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "hubs": {
@@ -512,6 +556,28 @@
             "media": 0.18041,
             "de": 0.158651,
             "ate": 0.202168
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.479487,
+              "de": 0.436695,
+              "ate": 0.52228
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "completa": {
@@ -549,6 +615,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.198718,
+              "de": 0.167598,
+              "ate": 0.229838
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       },
@@ -588,6 +676,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.44359,
+              "de": 0.407075,
+              "ate": 0.480105
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       },
@@ -627,6 +737,28 @@
             "media": 0.181611,
             "de": 0.160693,
             "ate": 0.202529
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.470513,
+              "de": 0.43174,
+              "ate": 0.509286
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       },
@@ -666,6 +798,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.597436,
+              "de": 0.56151,
+              "ate": 0.633362
+            },
+            "cd_contagem": {
+              "media": 0.970513,
+              "de": 0.960058,
+              "ate": 0.980967
+            },
+            "cd_joinville": {
+              "media": 0.502564,
+              "de": 0.463745,
+              "ate": 0.541383
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "hubs": {
@@ -703,6 +857,28 @@
             "media": 0.187915,
             "de": 0.165969,
             "ate": 0.20986
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.180769,
+              "de": 0.148733,
+              "ate": 0.212805
+            },
+            "cd_contagem": {
+              "media": 0.997436,
+              "de": 0.993792,
+              "ate": 1.00108
+            },
+            "cd_joinville": {
+              "media": 0.524359,
+              "de": 0.481942,
+              "ate": 0.566776
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "completa": {
@@ -740,6 +916,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.705128,
+              "de": 0.666236,
+              "ate": 0.74402
+            },
+            "cd_contagem": {
+              "media": 0.997436,
+              "de": 0.993792,
+              "ate": 1.00108
+            },
+            "cd_joinville": {
+              "media": 0.076923,
+              "de": 0.063324,
+              "ate": 0.090522
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       },
@@ -779,6 +977,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.129487,
+              "de": 0.105195,
+              "ate": 0.153779
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "hubs": {
@@ -816,6 +1036,28 @@
             "media": 0.181952,
             "de": 0.163621,
             "ate": 0.200284
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.461538,
+              "de": 0.423823,
+              "ate": 0.499254
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "completa": {
@@ -853,6 +1095,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.261538,
+              "de": 0.2353,
+              "ate": 0.287777
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       },
@@ -892,6 +1156,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.103846,
+              "de": 0.080858,
+              "ate": 0.126834
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "hubs": {
@@ -929,6 +1215,28 @@
             "media": 0.179465,
             "de": 0.158,
             "ate": 0.200931
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.460256,
+              "de": 0.422262,
+              "ate": 0.498251
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         },
         "completa": {
@@ -966,6 +1274,28 @@
             "media": 0.0,
             "de": 0.0,
             "ate": 0.0
+          },
+          "acima_da_capacidade": {
+            "cd_cajamar": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_contagem": {
+              "media": 0.198718,
+              "de": 0.167598,
+              "ate": 0.229838
+            },
+            "cd_joinville": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            },
+            "cd_simoes_filho": {
+              "media": 0.0,
+              "de": 0.0,
+              "ate": 0.0
+            }
           }
         }
       }
@@ -1126,6 +1456,174 @@
           "ate": 0.001039
         }
       }
+    }
+  },
+  "solucoes": {
+    "prazo_1.9": {
+      "custo": 3981127.025492,
+      "limite": 3949935.133873,
+      "gap": 0.007835,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "prazo_2.1": {
+      "custo": 3097590.608918,
+      "limite": 3061507.331009,
+      "gap": 0.011649,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "prazo_2.3": {
+      "custo": 2675963.65923,
+      "limite": 2651528.568362,
+      "gap": 0.009131,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "prazo_2.5": {
+      "custo": 2445120.75347,
+      "limite": 2436002.152222,
+      "gap": 0.003729,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "prazo_2.7": {
+      "custo": 2374070.724699,
+      "limite": 2358533.87776,
+      "gap": 0.006544,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "livre": {
+      "custo": 2361687.609273,
+      "limite": 2338913.167643,
+      "gap": 0.009643,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "frete_menor": {
+      "custo": 1888545.794297,
+      "limite": 1877005.094896,
+      "gap": 0.006111,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "frete_maior": {
+      "custo": 2833713.136125,
+      "limite": 2800949.366063,
+      "gap": 0.011562,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "demanda_metade": {
+      "custo": 1689930.135641,
+      "limite": 1661799.992606,
+      "gap": 0.016646,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "demanda_maior": {
+      "custo": 2571795.660618,
+      "limite": 2551203.883268,
+      "gap": 0.008007,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "volta_carregada": {
+      "custo": 2019362.610555,
+      "limite": 2003198.514213,
+      "gap": 0.008005,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "volta_vazia": {
+      "custo": 2701816.193734,
+      "limite": 2672862.1915,
+      "gap": 0.010716,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "contagem_maior": {
+      "custo": 2362720.140572,
+      "limite": 2341042.014156,
+      "gap": 0.009175,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "parada_cara": {
+      "custo": 2425924.374744,
+      "limite": 2400182.490645,
+      "gap": 0.010611,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "carreta_menor": {
+      "custo": 2496757.101573,
+      "limite": 2470287.127417,
+      "gap": 0.010602,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "sem_carreta": {
+      "custo": 2893956.110006,
+      "limite": 2874984.173585,
+      "gap": 0.006556,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "sem_folga": {
+      "custo": 2194883.073336,
+      "limite": 2177901.952017,
+      "gap": 0.007737,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_15000_1": {
+      "custo": 2729854.847007,
+      "limite": 2716597.522669,
+      "gap": 0.004856,
+      "parou_no_tempo": false
+    },
+    "hub_30000_1": {
+      "custo": 2807676.991017,
+      "limite": 2792924.859613,
+      "gap": 0.005254,
+      "parou_no_tempo": false
+    },
+    "hub_15000_2": {
+      "custo": 2397936.049799,
+      "limite": 2366122.488988,
+      "gap": 0.013267,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_30000_2": {
+      "custo": 2453255.185043,
+      "limite": 2414765.609148,
+      "gap": 0.015689,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_60000_2": {
+      "custo": 2520057.083859,
+      "limite": 2481333.08659,
+      "gap": 0.015366,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_15000_3": {
+      "custo": 2323137.31504,
+      "limite": 2300694.965242,
+      "gap": 0.00966,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_30000_3": {
+      "custo": 2344621.561295,
+      "limite": 2320571.723028,
+      "gap": 0.010257,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
     }
   }
 }

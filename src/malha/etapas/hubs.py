@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from malha.config import Config
@@ -62,7 +61,7 @@ def executar(cfg: Config) -> None:
                 "custo_por_benders": decomposta.custo,
                 "iteracoes": decomposta.iteracoes,
                 "abertos": abertos,
-                "t_por_hub": {h: float(np.dot(parte[h], p.demanda)) for h in [*abertos, "direto"]},
+                "t_por_hub": {h: (parte[h] * p.demanda).sum() for h in [*abertos, "direto"]},
             },
         },
     )

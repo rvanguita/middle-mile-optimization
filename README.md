@@ -14,7 +14,7 @@ em que rota e em quantos dias da semana. Depois testa a resposta numa simulaçã
 ## O que o modelo achou
 
 <!-- tabela:resumo -->
-- **41% mais barata que a de hoje, com o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio planejado é de 2,8 dias, contra 2,9 dias.
+- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias.
 - **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
 - **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana.
 - **O preço é ter menos folga.** Na simulação do dia a dia, 98,9% dos pedidos chegam inteiros e no prazo, contra 99,8% na malha de hoje. Se a demanda vier 10% acima do plano, são 90,6%, contra 99,2%.
@@ -87,7 +87,7 @@ pedidos para todas as malhas. OTIF é a parte dos pedidos que chega inteira e at
 | Hubs, uma loja por viagem | R$ 2,94 mi | R$ 2,95 mi | 3,06 dias | 98,7% | 94,2% |
 | Proposta: tudo decidido junto | R$ 2,36 mi | R$ 2,36 mi | 3,02 dias | 98,9% | 98,1% |
 
-Média de 30 réplicas. Com os mesmos pedidos, a proposta custa R$ 1.635 mil a menos que a de hoje por semana (intervalo de 95%: R$ 1.634 mil a R$ 1.635 mil).
+Média de 30 réplicas. Com os mesmos pedidos, a proposta custa R$ 1.635 mil a menos que a de hoje por semana (intervalo de 95%: R$ 1.634 mil a R$ 1.635 mil). O prazo médio sobe 0,11 dia (0,10 a 0,11), e o OTIF cai 0,89 ponto percentual (0,84 a 0,94).
 <!-- fim:simulacao -->
 
 A última coluna mede todas as malhas com a data que a de hoje promete. A de hoje quase não falha porque
@@ -138,22 +138,24 @@ docker compose up painel             # painel em http://localhost:8510
 ```
 
 <!-- tabela:execucao -->
-A rodada completa levou 19,9 minutos e usou até 1,8 GB de memória.
+A rodada completa levou 11,6 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
 
 | Etapa | Segundos | Pico de memória (MB) |
 | --- | ---: | ---: |
-| `dados` | 5 | 217 |
-| `diagnostico` | 6 | 317 |
-| `transporte` | 4 | 126 |
-| `hubs` | 27 | 1.053 |
-| `malha` | 121 | 1.308 |
-| `cargas` | 16 | 850 |
-| `rotas` | 26 | 382 |
-| `cenarios` | 987 | 1.868 |
-| **Total, e maior pico** | 1.192 | 1.868 |
+| `dados` | 4 | 196 |
+| `diagnostico` | 3 | 274 |
+| `transporte` | 4 | 125 |
+| `hubs` | 22 | 1.047 |
+| `malha` | 101 | 1.216 |
+| `cargas` | 10 | 855 |
+| `rotas` | 15 | 371 |
+| `cenarios` | 534 | 1.879 |
+| **Total, e maior pico** | 694 | 1.879 |
 <!-- fim:execucao -->
 
-O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados, não.
+O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados, não, em qualquer x86 com
+AVX2: a cada mudança, a CI refaz em outra máquina todas as etapas menos `cenarios`, a mais longa, e compara
+com o que está publicado.
 
 - **Outro cenário:** mude `config.yaml` (frete, demanda, custo do hub, prazo) e rode de novo.
 - **Uma etapa só:** `docker compose run --rm malha <etapa>`. `docker compose run --rm malha --help` lista
@@ -167,7 +169,7 @@ O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados
 
 - Lojas, demanda e a malha de hoje são inventadas. O que se leva daqui é o método e a ordem de grandeza
   de cada decisão, não o valor da economia.
-- O frete é o piso legal, não o preço de mercado.
+- O frete é o piso legal da portaria de 28/09/2026, não o preço de mercado.
 - O plano é para uma semana média, repetida. A sazonalidade pede refazer a grade.
 - O modelo não decide estoque nem horário de descarga em cada loja.
 

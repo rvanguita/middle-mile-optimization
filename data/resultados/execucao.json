@@ -1,38 +1,38 @@
 {
-  "segundos": 1191.70484,
-  "pico_mb": 1867.529297,
+  "segundos": 693.899744,
+  "pico_mb": 1878.945312,
   "etapas": {
     "dados": {
-      "segundos": 5.355412,
-      "pico_mb": 216.538086
+      "segundos": 4.32741,
+      "pico_mb": 196.452148
     },
     "diagnostico": {
-      "segundos": 5.995048,
-      "pico_mb": 316.710938
+      "segundos": 3.413247,
+      "pico_mb": 274.210938
     },
     "transporte": {
-      "segundos": 3.963626,
-      "pico_mb": 125.780273
+      "segundos": 3.577103,
+      "pico_mb": 124.691406
     },
     "hubs": {
-      "segundos": 26.931023,
-      "pico_mb": 1052.575195
+      "segundos": 22.367374,
+      "pico_mb": 1046.550781
     },
     "malha": {
-      "segundos": 120.98279,
-      "pico_mb": 1307.612305
+      "segundos": 100.913599,
+      "pico_mb": 1215.84082
     },
     "cargas": {
-      "segundos": 15.670526,
-      "pico_mb": 849.520508
+      "segundos": 10.044225,
+      "pico_mb": 855.398438
     },
     "rotas": {
-      "segundos": 26.266145,
-      "pico_mb": 382.230469
+      "segundos": 15.03196,
+      "pico_mb": 370.550781
     },
     "cenarios": {
-      "segundos": 986.54027,
-      "pico_mb": 1867.529297
+      "segundos": 534.224825,
+      "pico_mb": 1878.945312
     }
   }
 }

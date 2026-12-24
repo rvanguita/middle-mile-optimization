@@ -53,7 +53,7 @@ def rota(
         familias=tuple(familias for _, familias in entregas),
         frequencia=frequencia,
         por_dia=tuple(int(n == veiculo) for n in range(len(inst.de_loja))),
-        peso_t=tuple(float(sum(inst.demanda.at[i, f] for f in fs)) for i, fs in entregas),
+        peso_t=tuple(float(sum(inst.demanda_de[i, f] for f in fs)) for i, fs in entregas),
         frete=frequencia * frete,
     )
 
@@ -72,14 +72,11 @@ class Frotas:
         volume = uso * np.array([v.volume_m3 for v in tipos])
         partida = np.array([inst.custo_km(0, v) for v in tipos])
         por_km = np.array([inst.custo_km(1, v) for v in tipos]) - partida
+        # Sem `@`: ele passa pela BLAS, que arredonda o último dígito conforme o processador.
         medidas = np.column_stack(
             [
-                todas @ peso,
-                todas @ volume,
-                todas @ (peso * longo),
-                todas @ (volume * longo),
-                -(todas @ partida),
-                -(todas @ por_km),
+                (todas * x).sum(axis=1)
+                for x in (peso, volume, peso * longo, volume * longo, -partida, -por_km)
             ]
         )
         fica = _nao_dominadas(medidas)

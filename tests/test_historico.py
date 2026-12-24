@@ -54,6 +54,26 @@ def test_demanda_do_historico_e_a_da_regra(reduzida, limpo):
     assert np.allclose(media, reduzida.demanda.sum().reindex(media.index), rtol=0.05)
 
 
+def test_acompanhamento_por_cd_fecha_com_a_rede(limpo):
+    por_cd, rede = limpo["acompanhamento"], limpo["indicadores_semana"].set_index("semana")
+    por_cd = por_cd.assign(
+        frete=por_cd["custo_por_t"] * por_cd["toneladas"],
+        no_prazo=por_cd["otif"] * por_cd["pedidos"],
+    )
+    soma = por_cd.groupby("semana")[
+        ["viagens", "avulsas", "toneladas", "frete", "pedidos", "no_prazo"]
+    ].sum()
+    for medida in ("viagens", "avulsas", "toneladas", "frete"):
+        assert np.allclose(soma[medida], rede[medida]), medida
+    otif = (soma["no_prazo"] / soma["pedidos"])[rede["otif"].notna()]
+    assert np.allclose(otif, rede["otif"].dropna())
+    acima = (por_cd["uso_da_capacidade"] > 1).groupby(por_cd["origem"]).sum()
+    assert acima.to_dict() == limpo["gargalos"].set_index("origem")["semanas_acima"].to_dict()
+    for _, cd in por_cd.groupby("origem"):
+        media = cd["toneladas"].rolling(4, min_periods=1).mean()
+        assert np.allclose(cd["toneladas_4s"], media)
+
+
 def test_historico_se_repete(reduzida, historico):
     for nome, tabela in operar(reduzida).items():
         pd.testing.assert_frame_equal(tabela, historico[0][nome])

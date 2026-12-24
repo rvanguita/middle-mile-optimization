@@ -454,7 +454,11 @@ def medir_simulacao(
     inicio: float,
     fim: float,
 ) -> dict[str, float]:
-    """Os indicadores, por semana, dos pedidos criados e das viagens que saíram entre dois dias."""
+    """Os indicadores, por semana, dos pedidos criados e das viagens que saíram entre dois dias.
+
+    A simulação não barra a carga acima da capacidade de um CD. `acima_<cd>` diz em que parte das
+    semanas isso aconteceria.
+    """
     viagens, remessas = tabelas(inst, pedidos, registro)
     semanas = (fim - inicio) / DIAS_DA_SEMANA
     custos = inst.cfg["custos"]
@@ -465,6 +469,12 @@ def medir_simulacao(
     capacidade_t = v["veiculo"].map(lambda x: inst.veiculos[x].carga_t)
     capacidade_m3 = v["veiculo"].map(lambda x: inst.veiculos[x].volume_m3)
     ocupacao = np.maximum(v["peso_t"] / capacidade_t, v["volume_m3"] / capacidade_m3)
+    semana = (v["saida"] - inicio) // DIAS_DA_SEMANA
+    expedido = v.groupby([semana, "origem"])["peso_t"].sum().unstack(fill_value=0.0)
+    acima = {
+        f"acima_{cd}": float((expedido[cd] > limite + MIUDEZA).mean()) if cd in expedido else 0.0
+        for cd, limite in inst.capacidade_cd.items()
+    }
 
     # As partes que chegaram à loja, dos pedidos criados no período.
     na_loja = e_loja(viagens["destino"]).to_numpy()
@@ -492,4 +502,5 @@ def medir_simulacao(
         "otif": otif(plano),
         "otif_na_promessa_de_hoje": otif(malha_de_hoje(inst)),
         "espera_na_doca_h": float(np.mean(esperas)) * 24 if esperas else 0.0,
+        **acima,
     }

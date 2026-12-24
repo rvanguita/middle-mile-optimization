@@ -91,7 +91,11 @@ def indicadores() -> None:
     pontos = 100 * (nova["ocupacao"] - hoje["ocupacao"])
     itens = [
         ("Custo por semana", e.milhoes(nova["custo"]), variacao(hoje["custo"], nova["custo"])),
-        ("Prazo médio", e.dias(nova["prazo_medio"]), f"hoje, {e.dias(hoje['prazo_medio'])}"),
+        (
+            "Prazo médio no plano",
+            e.dias(nova["prazo_medio"]),
+            f"hoje, {e.dias(hoje['prazo_medio'])}",
+        ),
         ("Ocupação dos veículos", e.porcento(nova["ocupacao"]), f"+{e.numero(pontos)} p.p."),
         (
             "Viagens por semana",
@@ -398,6 +402,10 @@ def aba_dia_a_dia() -> None:
         with coluna:
             st.markdown(f"**{titulo}**, uma marca por réplica")
             mostrar(figura, f"{titulo} em cada réplica da simulação", altura=300)
+    st.caption(
+        "O OTIF usa a data que cada malha promete, e a malha com hubs promete prazos mais longos. "
+        "A tabela traz também o OTIF com a promessa de hoje, a mesma para todas."
+    )
     colunas = {
         "custo": "Custo (R$)",
         "prazo_medio": "Prazo médio (dias)",

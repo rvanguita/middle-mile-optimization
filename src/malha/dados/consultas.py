@@ -20,6 +20,7 @@ RESULTADOS = (
     "fluxos_ruins",
     "consolidacao",
     "gargalos",
+    "acompanhamento",
 )
 
 

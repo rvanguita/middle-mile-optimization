@@ -74,7 +74,7 @@ tests/                # uma prova por método e os testes dos resultados e dos t
 | IBGE, SIDRA, tabelas [6579](https://sidra.ibge.gov.br/tabela/6579) e [5938](https://sidra.ibge.gov.br/tabela/5938) | população de 2026 e PIB de 2023 por município | dados públicos |
 | IBGE, API de malhas | contorno dos estados | dados públicos |
 | [`kelvins/municipios-brasileiros`](https://github.com/kelvins/municipios-brasileiros) | latitude e longitude | MIT |
-| Portaria SUROC 22/2026, tabela A, carga geral | piso mínimo de frete por número de eixos | norma |
+| Portaria SUROC 22, de 28/09/2026, tabela A, carga geral | piso mínimo de frete por número de eixos | norma |
 | Resolução ANTT 5.867/2020, art. 5º, § 6º | retorno vazio: 92% do custo de deslocamento | norma |
 | Resolução CONTRAN 882/2021, art. 6º | limite de peso por conjunto de eixos | norma |
 | Lei 13.103/2015 | jornada do motorista | norma |
@@ -87,8 +87,10 @@ cada par, o menor caminho que passe ou não por outra cidade do recorte. Sem iss
 "encurtar" uma viagem.
 
 **Contrato das duas tabelas digitadas** (`piso_frete.csv` e `limites_peso.csv`): os valores foram
-digitados da norma e conferidos em mais de uma transcrição, porque a página da ANTT recusou o acesso
-automático.
+digitados e conferidos em transcrições públicas, porque a página da ANTT recusou o acesso automático. A da
+portaria está no [portal da CNT](https://www.contadores.cnt.br/legislacoes/portaria-suroc-no-22-de-28-09-2026.html),
+e a da resolução, no [LegisWeb](https://www.legisweb.com.br/legislacao/?id=425133). O texto do Diário Oficial
+não foi consultado.
 
 ## 5. Modelo de dados
 
@@ -102,7 +104,9 @@ automático.
 | `gabarito` | erro inserido | tabela, identificador, tipo |
 | `ocorrencias` | erro achado pela limpeza | tabela, identificador, tipo |
 
-As consultas do diagnóstico ficam prontas em `malha.duckdb`, na mesma pasta.
+As consultas do diagnóstico ficam prontas em `malha.duckdb`, na mesma pasta. A última,
+`09_acompanhamento.sql`, dá as medidas de cada CD por semana. Ela supõe uma loja por viagem, como na malha de
+hoje: com várias, cada entrega precisa da hora em que chegou, e não só a do fim da viagem.
 
 **`data/resultados/` (no git):** um JSON de indicadores e as tabelas CSV de cada etapa. Os planos ficam em
 `planos/<nome>/`, com `viagens`, `cargas` e `frequencia`.
@@ -324,6 +328,8 @@ paradas.
   incerta e o maior hub parado por uma semana, com a carga dele indo direto do CD.
 - **Duas medidas de OTIF.** Uma usa a data que o próprio plano promete: o pior prazo planejado mais um dia.
   A outra usa a data que a malha de hoje promete, igual para todas.
+- **A capacidade dos CDs não é imposta.** O plano a respeita na semana média. A simulação deixa a carga
+  passar e conta em que parte das semanas cada CD excederia o limite dele.
 - As malhas são comparadas com os mesmos pedidos (números aleatórios comuns) e intervalo de 95%.
 
 O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
@@ -343,12 +349,14 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
   a internet.
 - **Arquivos:** o contêiner escreve em `data/`, `docs/` e `README.md` com o dono 1000:1000. Para outro
   usuário, use `MALHA_UID` e `MALHA_GID`.
-- **CI:** estilo, testes, construção da imagem e a versão reduzida dentro dela, sem rede.
+- **CI:** estilo, testes, construção da imagem e a versão reduzida dentro dela, sem rede. Outro job refaz
+  todas as etapas menos `cenarios` e falha se um arquivo publicado mudar.
 - **Segredos:** nenhum.
 
 ## 10. Observabilidade e custo
 
-- Cada solução registra objetivo, limite inferior, distância até o ótimo e se parou pelo tempo.
+- Cada solução registra objetivo, limite inferior, distância até o ótimo e se parou pelo tempo. Isso vai
+  para `malha.json` e, nos cenários, para `solucoes` em `cenarios.json`.
 - `tudo` grava tempo e pico de memória por etapa em `data/resultados/execucao.json`. O pico soma o processo
   e os filhos dele, lido a cada meio segundo.
 - Custo: zero.
@@ -375,9 +383,12 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Régua | parar no caminho nunca encurta a viagem; uma viagem conferida à mão |
 | Conferidor | aprova os planos e reprova planos estragados de propósito |
 | Limpeza | acha exatamente os erros do gabarito e devolve os totais do gerador |
-| Simulação | sem variabilidade, repete o custo do plano (com hubs, a menos de 0,5%) e fica a menos de 0,1 dia do prazo; nenhum pedido some |
-| Resultados | cada plano publicado passa no conferidor, e o custo se repete; cada passo custa no máximo o anterior |
-| Power BI | os totais fecham com os planos, e toda chave existe na dimensão |
+| Acompanhamento | a soma dos CDs em cada semana é a da rede inteira |
+| Simulação | sem variabilidade, repete o custo do plano (com hubs, a menos de 0,5%) e fica a menos de 0,1 dia do prazo; nenhum pedido some; conta certo as semanas acima da capacidade |
+| Resultados | cada plano publicado passa no conferidor, e o custo se repete; cada passo custa no máximo o anterior; nenhuma solução parou pelo relógio |
+| Power BI | os CSVs publicados são os que os resultados geram; os totais fecham com os planos, e toda chave existe na dimensão |
+| Painel | as seis abas abrem sem erro; cada malha, origem e caso mostra o que está nos resultados |
+| Reprodução | o NumPy só usa as instruções que geraram os resultados, e a BLAS não muda as frotas; na CI, em outra máquina, as etapas menos `cenarios` dão os mesmos números, textos e figuras |
 | Textos | blocos em dia, nenhum número medido fora deles; as conclusões escritas à mão conferem com os dados |
 
 ## 13. Decisões
@@ -395,6 +406,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Pontos da curva resolvidos separados | rodam lado a lado, e a coerência entre eles é garantida depois | um partindo da solução do outro, em fila |
 | Frota dimensionada, não cobrada | o piso da ANTT já inclui o custo fixo do veículo | custo fixo por veículo, contado duas vezes |
 | Parar pela distância até o ótimo | duas rodadas dão o mesmo resultado | parar pelo relógio |
+| Fixar o NumPy no AVX2 | a ordem do `argpartition` muda com as instruções do processador, e uma das malhas saiu 0,1% mais cara em outra máquina | ordenar todos os pares, que vale para qualquer processador, mas troca dois cenários publicados na quarta casa |
 | Erros de dado inseridos com gabarito | a limpeza vira algo que se pode provar | dado gerado limpo |
 
 ## 14. Riscos técnicos e controles
@@ -403,7 +415,8 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | --- | --- |
 | Solver lento em algum cenário | limite de tempo e intervalo publicado; a solução diz se parou pelo relógio |
 | Memória | um processo por etapa, quatro modelos por vez (`solver.processos`) e teto do contêiner |
-| Resultado diferente entre máquinas | versões fixas, sementes e parada pela distância até o ótimo |
+| CD acima da capacidade no dia a dia | a simulação conta as semanas, e o estudo publica |
+| Resultado diferente entre máquinas | versões, sementes e instruções do NumPy fixas, parada pela distância até o ótimo e o job da CI que refaz os resultados |
 | Arredondamento no roteirizador | custos em milésimos de real; o plano é medido de novo pela régua |
 
 ## 15. Definição de pronto

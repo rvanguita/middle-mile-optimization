@@ -11,7 +11,7 @@ distância dela até o limite inferior é publicada.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from itertools import combinations
 
@@ -93,7 +93,7 @@ class Precificador:
         for n, loja in enumerate(inst.lojas):
             if ("um_padrao", origem, loja) not in self.linhas:
                 continue
-            pedidas = [f for f in do_lugar if inst.demanda.at[loja, f] > FOLGA]
+            pedidas = [f for f in do_lugar if inst.demanda_de[loja, f] > FOLGA]
             for k in range(1, len(pedidas) + 1):
                 for familias in combinations(pedidas, k):
                     folga = modelo.folga_do_prazo(origem, loja, familias, frequencia)
@@ -166,7 +166,7 @@ class Precificador:
         pares = np.where(pode, aberta + por_km * self.volta * ate, np.inf)
         achadas = [
             _Candidata(c, e, n, (int(quais[x]), int(quais[y])))
-            for c, (x, y) in _melhores(pares, loja[:, None] * 1000 + loja)
+            for c, (x, y) in _melhores(pares, lambda x, y: loja[x] * 1000 + loja[y])
         ]
         if self.maximo < 3:
             return achadas
@@ -191,10 +191,11 @@ class Precificador:
         )
         pode &= (loja[x][:, None] != loja) & (loja[y][:, None] != loja) & (espera <= folga)
         trios = np.where(pode, trios, np.inf)
-        ordem = np.sort(
-            np.stack(np.broadcast_arrays(loja[x][:, None], loja[y][:, None], loja)), axis=0
-        )
-        conjunto = ordem[0] * 1_000_000 + ordem[1] * 1000 + ordem[2]
+
+        def conjunto(p: np.ndarray, z: np.ndarray) -> np.ndarray:
+            a, b, c = np.sort(np.stack([loja[x[p]], loja[y[p]], loja[z]]), axis=0)
+            return a * 1_000_000 + b * 1000 + c
+
         return achadas + [
             _Candidata(c, e, n, (int(quais[x[p]]), int(quais[y[p]]), int(quais[z])))
             for c, (p, z) in _melhores(trios, conjunto)
@@ -219,13 +220,18 @@ def _sem_dominadas(e: _Entregas, ganho: np.ndarray, quais: np.ndarray) -> np.nda
     return quais[~(melhor & estrita).any(axis=1)]
 
 
-def _melhores(custos: np.ndarray, conjunto: np.ndarray) -> list[tuple[float, tuple[int, int]]]:
-    """As posições mais negativas, uma por conjunto de lojas."""
+def _melhores(
+    custos: np.ndarray, conjunto: Callable[[np.ndarray, np.ndarray], np.ndarray]
+) -> list[tuple[float, tuple[int, int]]]:
+    """As posições mais negativas, uma por conjunto de lojas.
+
+    `conjunto` numera as lojas de cada posição. Só as negativas pedem essa conta, e são poucas.
+    """
     negativas = np.flatnonzero(custos < -TOLERANCIA)
     if not len(negativas):
         return []
     ordem = negativas[np.argsort(custos.ravel()[negativas], kind="stable")]
-    _, primeiras = np.unique(conjunto.ravel()[ordem], return_index=True)
+    _, primeiras = np.unique(conjunto(*np.divmod(ordem, custos.shape[1])), return_index=True)
     ordem = ordem[np.sort(primeiras)[:POR_VEICULO]]
     return [
         (float(custos.ravel()[i]), tuple(int(p) for p in np.unravel_index(i, custos.shape)))
@@ -313,7 +319,7 @@ def otimizar_com_rotas(inst: Instancia, nome: str, opcoes: dict) -> Plano:
     if hubs is not None and not hubs:
         return direta
     plano, _ = _resolver(inst, nome, hubs, usados, opcoes | {"abertos": abertos})
-    sem_hub = {f"{k}_sem_hub": direta.solucao[k] for k in ("custo", "limite")}
+    sem_hub = {f"{k}_sem_hub": direta.solucao[k] for k in ("custo", "limite", "parou_no_tempo")}
     return replace(plano, solucao=plano.solucao | sem_hub)
 
 

@@ -85,7 +85,7 @@ class ModeloDaMalha:
     ) -> Iterator[tuple[Chave, float]]:
         """As restrições em que entra uma entrega, e com que coeficiente."""
         inst = self.inst
-        peso = float(sum(inst.demanda.at[loja, f] for f in familias))
+        peso = float(sum(inst.demanda_de[loja, f] for f in familias))
         for f in familias:
             yield ("cobre", loja, f), 1.0
         yield ("um_padrao", origem, loja), 1.0
@@ -95,7 +95,7 @@ class ModeloDaMalha:
             return
         yield ("um_hub", loja), 1.0
         for f in familias:
-            yield ("passa", origem, f), -float(inst.demanda.at[loja, f])
+            yield ("passa", origem, f), -inst.demanda_de[loja, f]
             yield ("ligado", origem, f, loja), 1.0
             for cd in self.atrasados(origem, loja, f, frequencia):
                 yield ("atrasa", cd, origem, f, loja), 1.0
@@ -286,7 +286,7 @@ class ModeloDaMalha:
                 if n
             ]
             cargas += [
-                (p.origem, p.linha, loja, f, inst.demanda.at[loja, f])
+                (p.origem, p.linha, loja, f, inst.demanda_de[loja, f])
                 for loja, familias in zip(p.lojas, p.familias, strict=True)
                 for f in familias
             ]

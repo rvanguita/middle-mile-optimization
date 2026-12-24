@@ -2,18 +2,28 @@
 
 from __future__ import annotations
 
+import os
+import platform
+import subprocess
+import sys
+from ast import literal_eval
+from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations, permutations, product
+from multiprocessing import get_context
 
 import numpy as np
 import pyomo.environ as pyo
 import pytest
 
+from conftest import RAIZ
+from malha import INSTRUCOES_DESLIGADAS
 from malha.conferidor import conferir
-from malha.dominio import espera_dias
+from malha.config import carregar
+from malha.dominio import espera_dias, montar
 from malha.modelos.colunas import otimizar_com_rotas, relaxar
 from malha.modelos.diretas import malha_de_hoje
 from malha.modelos.malha import ModeloDaMalha, otimizar
-from malha.modelos.padroes import rota
+from malha.modelos.padroes import Frotas, rota
 from malha.modelos.solver import resolver
 from malha.plano import medir
 
@@ -193,6 +203,33 @@ def test_geracao_de_colunas_acha_o_que_a_enumeracao_acha(
     # O caso só prova alguma coisa se a melhor malha tiver mesmo rotas saindo dali.
     de_varias = otimo.viagens[otimo.viagens["linha"].str.contains("+", regex=False)]
     assert de_varias["origem"].str.startswith(rotas_de).any()
+
+
+@pytest.mark.skipif(platform.machine() != "x86_64", reason="os nomes são do x86")
+def test_o_numpy_so_usa_as_instrucoes_dos_resultados_publicados():
+    """Num processo novo e sem a variável, para ver o que o pacote sozinho deixa ligado.
+
+    Uma versão do NumPy com outras instruções também falha aqui: é preciso desligá-las.
+    """
+    codigo = "import malha, numpy; print(numpy.show_config(mode='dicts')['SIMD Extensions'])"
+    ambiente = {k: v for k, v in os.environ.items() if k != "NPY_DISABLE_CPU_FEATURES"}
+    saida = subprocess.run(
+        [sys.executable, "-c", codigo], env=ambiente, check=True, capture_output=True, text=True
+    ).stdout
+    simd = literal_eval(saida)
+    assert simd["found"] == ["X86_V3"]  # AVX2
+    assert set(simd["not found"]) == set(INSTRUCOES_DESLIGADAS.split())
+
+
+def _capacidade_das_frotas() -> bytes:
+    return Frotas(montar(carregar(RAIZ))).peso.tobytes()
+
+
+def test_a_blas_nao_muda_as_frotas(monkeypatch):
+    """Ela também escolhe as instruções ao abrir, então outro processador é outro processo."""
+    monkeypatch.setenv("OPENBLAS_CORETYPE", "Nehalem")
+    with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as antigo:
+        assert antigo.submit(_capacidade_das_frotas).result() == _capacidade_das_frotas()
 
 
 def test_afrouxar_nunca_encarece(reduzida):

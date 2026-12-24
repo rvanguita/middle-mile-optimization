@@ -221,7 +221,7 @@ def benders(p: Localizacao, gap: float = 1e-6, maximo: int = 500, **opcoes) -> S
             aberta = aberta.round()
             limite = max(limite, r.limite)
         atendimento, constante, inclinacao = sub.resolver(aberta)
-        custo = float(p.fixo @ aberta) + atendimento
+        custo = float((p.fixo * aberta).sum()) + atendimento
         fecha = custo - r.custo <= max(1.0, abs(custo)) * gap
         if inteiro and custo < melhor:
             melhor, melhores = custo, aberta
