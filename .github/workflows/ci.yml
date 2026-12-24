@@ -49,6 +49,8 @@ jobs:
           version: 0.12.0
           enable-cache: true
       - run: uv sync --locked
+      # Se algo mudar, a primeira pergunta é em que processador.
+      - run: lscpu | grep -oE "Model name.*|avx512f"
       - run: |
           for etapa in dados diagnostico transporte hubs malha cargas rotas relatorio; do
             uv run --no-sync malha "$etapa"

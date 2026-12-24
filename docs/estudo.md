@@ -538,19 +538,19 @@ As provas de cada método:
 O custo de rodar tudo, num contêiner com 3 GB de limite:
 
 <!-- tabela:execucao -->
-A rodada completa levou 12,3 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
+A rodada completa levou 11,6 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
 
 | Etapa | Segundos | Pico de memória (MB) |
 | --- | ---: | ---: |
-| `dados` | 5 | 197 |
-| `diagnostico` | 5 | 297 |
-| `transporte` | 3 | 126 |
-| `hubs` | 24 | 1.064 |
-| `malha` | 100 | 1.241 |
-| `cargas` | 11 | 852 |
-| `rotas` | 17 | 381 |
-| `cenarios` | 572 | 1.891 |
-| **Total, e maior pico** | 737 | 1.891 |
+| `dados` | 4 | 196 |
+| `diagnostico` | 3 | 274 |
+| `transporte` | 4 | 125 |
+| `hubs` | 22 | 1.047 |
+| `malha` | 101 | 1.216 |
+| `cargas` | 10 | 855 |
+| `rotas` | 15 | 371 |
+| `cenarios` | 534 | 1.879 |
+| **Total, e maior pico** | 694 | 1.879 |
 <!-- fim:execucao -->
 
 ## 4. Resultados da otimização

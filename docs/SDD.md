@@ -388,7 +388,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Resultados | cada plano publicado passa no conferidor, e o custo se repete; cada passo custa no máximo o anterior; nenhuma solução parou pelo relógio |
 | Power BI | os CSVs publicados são os que os resultados geram; os totais fecham com os planos, e toda chave existe na dimensão |
 | Painel | as seis abas abrem sem erro; cada malha, origem e caso mostra o que está nos resultados |
-| Reprodução | na CI, em outra máquina, as etapas menos `cenarios` dão os mesmos números, textos e figuras |
+| Reprodução | o NumPy só usa as instruções que geraram os resultados, e a BLAS não muda as frotas; na CI, em outra máquina, as etapas menos `cenarios` dão os mesmos números, textos e figuras |
 | Textos | blocos em dia, nenhum número medido fora deles; as conclusões escritas à mão conferem com os dados |
 
 ## 13. Decisões
@@ -406,6 +406,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Pontos da curva resolvidos separados | rodam lado a lado, e a coerência entre eles é garantida depois | um partindo da solução do outro, em fila |
 | Frota dimensionada, não cobrada | o piso da ANTT já inclui o custo fixo do veículo | custo fixo por veículo, contado duas vezes |
 | Parar pela distância até o ótimo | duas rodadas dão o mesmo resultado | parar pelo relógio |
+| Fixar o NumPy no AVX2 | a ordem do `argpartition` muda com as instruções do processador, e uma das malhas saiu 0,1% mais cara em outra máquina | ordenar todos os pares, que vale para qualquer processador, mas troca dois cenários publicados na quarta casa |
 | Erros de dado inseridos com gabarito | a limpeza vira algo que se pode provar | dado gerado limpo |
 
 ## 14. Riscos técnicos e controles
@@ -415,7 +416,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Solver lento em algum cenário | limite de tempo e intervalo publicado; a solução diz se parou pelo relógio |
 | Memória | um processo por etapa, quatro modelos por vez (`solver.processos`) e teto do contêiner |
 | CD acima da capacidade no dia a dia | a simulação conta as semanas, e o estudo publica |
-| Resultado diferente entre máquinas | versões fixas, sementes, parada pela distância até o ótimo e o job da CI que refaz os resultados |
+| Resultado diferente entre máquinas | versões, sementes e instruções do NumPy fixas, parada pela distância até o ótimo e o job da CI que refaz os resultados |
 | Arredondamento no roteirizador | custos em milésimos de real; o plano é medido de novo pela régua |
 
 ## 15. Definição de pronto
