@@ -402,6 +402,10 @@ def aba_dia_a_dia() -> None:
         with coluna:
             st.markdown(f"**{titulo}**, uma marca por réplica")
             mostrar(figura, f"{titulo} em cada réplica da simulação", altura=300)
+    st.caption(
+        "O OTIF usa a data que cada malha promete, e a malha com hubs promete prazos mais longos. "
+        "A tabela traz também o OTIF com a promessa de hoje, a mesma para todas."
+    )
     colunas = {
         "custo": "Custo (R$)",
         "prazo_medio": "Prazo médio (dias)",

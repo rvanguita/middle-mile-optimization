@@ -127,6 +127,19 @@ A matriz origem–destino, em toneladas por semana. O detalhe por loja está em
 [`matriz_od.csv`](../data/resultados/matriz_od.csv):
 
 <!-- tabela:matriz_od -->
+| Destino | CD Cajamar | CD Contagem | CD Joinville | CD Simões Filho | Total | Frete por tonelada |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SP | 623 | 206 | 796 | – | 1.625 | R$ 447 |
+| MG | 118 | 278 | 344 | – | 740 | R$ 671 |
+| RJ | 238 | 70 | 290 | – | 598 | R$ 713 |
+| PR | 196 | 62 | 257 | – | 515 | R$ 671 |
+| RS | 155 | 54 | 205 | – | 413 | R$ 1.103 |
+| SC | 156 | 45 | 187 | – | 388 | R$ 716 |
+| BA | 55 | 43 | 26 | 223 | 346 | R$ 1.568 |
+| GO | 50 | 100 | 136 | – | 286 | R$ 1.121 |
+| ES | 22 | 76 | 78 | – | 176 | R$ 935 |
+| MS | 51 | 18 | 65 | – | 134 | R$ 1.210 |
+| DF | 19 | 52 | 57 | – | 129 | R$ 1.004 |
 <!-- fim:matriz_od -->
 
 <!-- tabela:fluxos -->
@@ -437,7 +450,7 @@ Se só truck e bitruck entram na loja, a melhor malha abre hub em Uberlândia, D
 | Hubs, uma loja por viagem | R$ 2,94 mi | R$ 2,95 mi | 3,06 dias | 98,7% | 94,2% |
 | Proposta: tudo decidido junto | R$ 2,36 mi | R$ 2,36 mi | 3,02 dias | 98,9% | 98,1% |
 
-Média de 30 réplicas. Com os mesmos pedidos, a proposta custa R$ 1.635 mil a menos que a de hoje por semana (intervalo de 95%: R$ 1.634 mil a R$ 1.635 mil).
+Média de 30 réplicas. Com os mesmos pedidos, a proposta custa R$ 1.635 mil a menos que a de hoje por semana (intervalo de 95%: R$ 1.634 mil a R$ 1.635 mil). O prazo médio sobe 0,11 dia (0,10 a 0,11), e o OTIF cai 0,89 ponto percentual (0,84 a 0,94).
 <!-- fim:simulacao -->
 
 O que acontece quando algo sai do previsto:
@@ -452,6 +465,7 @@ O que acontece quando algo sai do previsto:
 <!-- fim:estresse -->
 
 <!-- tabela:hubs_na_demanda -->
+Com a demanda acima do plano, a malha com hubs cumpre 93,3% das datas que ela mesma promete, e a proposta, 90,6%. Na data que a malha de hoje promete, são 85,3% e 91,8%.
 <!-- fim:hubs_na_demanda -->
 
 A malha com hubs só parece aguentar melhor a demanda extra porque promete prazos mais longos. Com a mesma
@@ -469,6 +483,14 @@ A simulação não barra a carga que passa da capacidade de um CD. Ela só conta
 aconteceria. Como ela não tem a sazonalidade do histórico, os excessos aparecem menos que no exercício 1:
 
 <!-- tabela:capacidade -->
+| CD | Capacidade (t por semana) | Uso no plano, hoje | Uso no plano, proposta | Semanas acima, hoje | Semanas acima, proposta |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CD Contagem | 1.050 | 96% | 98% | 10% | 20% |
+| CD Cajamar | 1.850 | 91% | 92% | 0% | 0% |
+| CD Joinville | 2.700 | 91% | 89% | 0% | 0% |
+| CD Simões Filho | 600 | 37% | 43% | 0% | 0% |
+
+Com a demanda acima do plano, o CD Contagem passaria do limite em 100% das semanas na proposta e em 97% na malha de hoje.
 <!-- fim:capacidade -->
 
 **Leitura gerencial.** São quatro recados:
@@ -516,25 +538,25 @@ As provas de cada método:
 O custo de rodar tudo, num contêiner com 3 GB de limite:
 
 <!-- tabela:execucao -->
-A rodada completa levou 19,9 minutos e usou até 1,8 GB de memória.
+A rodada completa levou 12,3 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
 
 | Etapa | Segundos | Pico de memória (MB) |
 | --- | ---: | ---: |
-| `dados` | 5 | 217 |
-| `diagnostico` | 6 | 317 |
-| `transporte` | 4 | 126 |
-| `hubs` | 27 | 1.053 |
-| `malha` | 121 | 1.308 |
-| `cargas` | 16 | 850 |
-| `rotas` | 26 | 382 |
-| `cenarios` | 987 | 1.868 |
-| **Total, e maior pico** | 1.192 | 1.868 |
+| `dados` | 5 | 197 |
+| `diagnostico` | 5 | 297 |
+| `transporte` | 3 | 126 |
+| `hubs` | 24 | 1.064 |
+| `malha` | 100 | 1.241 |
+| `cargas` | 11 | 852 |
+| `rotas` | 17 | 381 |
+| `cenarios` | 572 | 1.891 |
+| **Total, e maior pico** | 737 | 1.891 |
 <!-- fim:execucao -->
 
 ## 4. Resultados da otimização
 
 <!-- tabela:resumo -->
-- **41% mais barata que a de hoje, com o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio planejado é de 2,8 dias, contra 2,9 dias.
+- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias.
 - **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
 - **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana.
 - **O preço é ter menos folga.** Na simulação do dia a dia, 98,9% dos pedidos chegam inteiros e no prazo, contra 99,8% na malha de hoje. Se a demanda vier 10% acima do plano, são 90,6%, contra 99,2%.
