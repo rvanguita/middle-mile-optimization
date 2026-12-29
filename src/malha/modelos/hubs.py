@@ -14,7 +14,7 @@ import pyomo.environ as pyo
 from malha.dominio import Instancia
 from malha.modelos.diretas import veiculo_certo
 from malha.modelos.padroes import Frotas, gerar
-from malha.modelos.solver import novo_solver, resolver
+from malha.modelos.solver import novo_solver, resolver_ate_o_otimo
 from malha.modelos.transporte import frete_por_t
 from malha.plano import linhas
 
@@ -129,7 +129,7 @@ def direto(p: Localizacao, **opcoes) -> Solucao:
         ),
     )
     modelo.aberta = pyo.Constraint(clientes, J, rule=lambda b, i, j: b.parte[i, j] <= b.abre[j])
-    r = resolver(modelo, **opcoes)
+    r = resolver_ate_o_otimo(modelo, **opcoes)
     return Solucao(
         custo=r.custo,
         limite=r.limite,
@@ -215,7 +215,7 @@ def benders(p: Localizacao, gap: float = 1e-6, maximo: int = 500, **opcoes) -> S
     iteracoes = 0
     while iteracoes < maximo:
         iteracoes += 1
-        r = resolver(mestre, **opcoes)
+        r = resolver_ate_o_otimo(mestre, **opcoes)
         aberta = np.array([mestre.abre[j].value for j in J])
         if inteiro:
             aberta = aberta.round()

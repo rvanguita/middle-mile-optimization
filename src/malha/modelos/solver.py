@@ -91,3 +91,11 @@ def resolver(
         segundos=time.perf_counter() - inicio,
         parou_no_tempo=r.termination_condition == TerminationCondition.maxTimeLimit,
     )
+
+
+def resolver_ate_o_otimo(modelo: pyo.ConcreteModel, **opcoes) -> Resultado:
+    """Para os modelos pequenos, publicados como ótimos: se o tempo acabar antes, é erro."""
+    r = resolver(modelo, **opcoes)
+    if r.parou_no_tempo:
+        raise RuntimeError(f"{modelo.name}: o tempo acabou antes do ótimo")
+    return r

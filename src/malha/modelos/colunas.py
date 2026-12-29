@@ -21,7 +21,7 @@ import numpy as np
 from malha.dominio import Instancia, Veiculo
 from malha.modelos.malha import Chave, ModeloDaMalha
 from malha.modelos.padroes import Padrao, rota
-from malha.modelos.solver import abrir
+from malha.modelos.solver import SemSolucao, abrir
 from malha.plano import Plano
 
 FOLGA = 1e-9
@@ -30,6 +30,10 @@ POR_VEICULO = 25  # rotas novas de cada origem, frequência e veículo, por roda
 POR_RODADA = 3000
 PARES_POR_VEZ = 300  # quantos pares são estendidos a três lojas, fora da última rodada
 COLUNAS_NO_FINAL = 5000
+INVIAVEL = (
+    highspy.HighsModelStatus.kInfeasible,
+    highspy.HighsModelStatus.kUnboundedOrInfeasible,  # ilimitado não é: o custo nunca é negativo
+)
 
 
 @dataclass
@@ -285,10 +289,11 @@ def relaxar(modelo: ModeloDaMalha, iniciais: Iterable[Padrao] = ()) -> Relaxado:
     while True:
         rodadas += 1
         highs.run()
-        if highs.getModelStatus() != highspy.HighsModelStatus.kOptimal:
-            raise RuntimeError(
-                f"modelo linear: {highs.modelStatusToString(highs.getModelStatus())}"
-            )
+        estado = highs.getModelStatus()
+        if estado in INVIAVEL:
+            raise SemSolucao("modelo linear: nenhuma malha atende às restrições")
+        if estado != highspy.HighsModelStatus.kOptimal:
+            raise RuntimeError(f"modelo linear: {highs.modelStatusToString(estado)}")
         solucao = highs.getSolution()
         achadas = precificador.procurar(np.array(solucao.row_dual), tudo=tudo)
         novas = sum(incluir(precificador.padrao(c)) for c in achadas[:POR_RODADA])

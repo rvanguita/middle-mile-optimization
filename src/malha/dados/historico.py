@@ -14,14 +14,14 @@ from malha.dominio import Instancia
 from malha.modelos.diretas import malha_de_hoje
 
 SEMANAS_DO_ANO = 52
-SEMANA_DE_PICO = 43  # começo de outubro, contando do início de dezembro
 
 
 def sazonalidade(inst: Instancia, semanas: int) -> np.ndarray:
     """Fator de cada semana, com média 1 em um ano."""
-    amplitude = inst.cfg["historico"]["sazonalidade"]
+    regra = inst.cfg["historico"]
     n = np.arange(semanas)
-    return 1 + amplitude * np.cos(2 * np.pi * (n - SEMANA_DE_PICO) / SEMANAS_DO_ANO)
+    volta = 2 * np.pi * (n - regra["semana_de_pico"]) / SEMANAS_DO_ANO
+    return 1 + regra["sazonalidade"] * np.cos(volta)
 
 
 def operar(inst: Instancia) -> dict[str, pd.DataFrame]:
