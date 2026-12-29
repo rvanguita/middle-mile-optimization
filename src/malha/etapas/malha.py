@@ -9,18 +9,19 @@ from malha.config import Config
 from malha.dominio import Instancia
 from malha.etapas.comum import (
     COMO_PAROU,
-    aprovar,
+    buscar,
     do_solver,
     gravar,
     gravar_plano,
     gravar_tabela,
     ler,
+    medir_mesmo_que_nao_caiba,
     operacao,
 )
 from malha.modelos.colunas import otimizar_com_rotas
 from malha.modelos.diretas import malha_de_hoje, veiculo_certo
 from malha.modelos.malha import otimizar
-from malha.paralelo import em_paralelo, rodar
+from malha.paralelo import em_paralelo
 from malha.plano import Plano, linhas, prazos
 from malha.relatorio import estilo as e
 
@@ -30,7 +31,8 @@ FINAL = "completa"
 def executar(cfg: Config) -> None:
     inst = operacao(cfg)
     hoje, certo = malha_de_hoje(inst), veiculo_certo(inst)
-    prazo = aprovar(inst, hoje)["prazo_medio"]
+    comparacao = {p.nome: medir_mesmo_que_nao_caiba(inst, p) for p in (hoje, certo)}
+    prazo = comparacao[hoje.nome]["prazo_medio"]
     localizacao = ler(cfg, "hubs")["malha"]["abertos"]
     igual_a_hoje = {"prazo_medio": prazo}
     tarefas = [
@@ -45,9 +47,9 @@ def executar(cfg: Config) -> None:
         ),
         (otimizar, inst, "direta", igual_a_hoje | {"hubs": []}),
     ]
-    achados = {p.nome: p for p in em_paralelo(rodar, tarefas, cfg["solver"]["processos"])}
+    achados = {p.nome: p for p in em_paralelo(buscar, tarefas, cfg["solver"]["processos"])}
     ordem = [hoje, certo, *(achados[n] for n in ("direta", "hubs", "localizacao", FINAL))]
-    medidas = {p.nome: resumir(cfg, inst, p) for p in ordem}
+    medidas = {p.nome: resumir(cfg, inst, p, comparacao.get(p.nome)) for p in ordem}
 
     final = achados[FINAL]
     lojas = comparar_lojas(inst, hoje, final)
@@ -78,9 +80,9 @@ def executar(cfg: Config) -> None:
         )
 
 
-def resumir(cfg: Config, inst: Instancia, plano: Plano) -> dict:
-    """Confere e grava o plano, e devolve as medidas com a distância até o ótimo."""
-    medidas = gravar_plano(cfg, inst, plano)
+def resumir(cfg: Config, inst: Instancia, plano: Plano, medidas: dict | None = None) -> dict:
+    """Grava o plano e devolve as medidas, com a distância até o ótimo se ele veio do solver."""
+    medidas = gravar_plano(cfg, inst, plano, medidas)
     extras = do_solver(plano, *COMO_PAROU, "custo_sem_hub", "limite_sem_hub", "rotas_criadas")
     return medidas | extras | {"hubs_abertos": plano.hubs}
 

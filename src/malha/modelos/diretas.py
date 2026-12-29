@@ -8,7 +8,10 @@ import pandas as pd
 
 from malha.dominio import Instancia
 from malha.modelos.padroes import FOLGA, Frotas, gerar
+from malha.modelos.solver import SemSolucao
 from malha.plano import Plano
+
+Fluxo = dict[tuple[str, tuple[str, str]], float]  # (CD, (loja, família)) → t por semana
 
 
 def cd_de_hoje(inst: Instancia) -> dict[tuple[str, str], str]:
@@ -26,15 +29,20 @@ def cd_de_hoje(inst: Instancia) -> dict[tuple[str, str], str]:
     return escolha
 
 
-def _por_trecho(inst: Instancia) -> dict[tuple[str, str], tuple[str, ...]]:
-    grupos: dict[tuple[str, str], list[str]] = {}
-    for (loja, f), cd in cd_de_hoje(inst).items():
-        grupos.setdefault((cd, loja), []).append(f)
-    return {trecho: tuple(fs) for trecho, fs in grupos.items()}
+def fluxo_de_hoje(inst: Instancia) -> Fluxo:
+    return {(cd, destino): inst.demanda.at[destino] for destino, cd in cd_de_hoje(inst).items()}
+
+
+def _por_trecho(fluxo: Fluxo) -> dict[tuple[str, str], dict[str, float]]:
+    """As toneladas de cada família em cada trecho."""
+    trechos: dict[tuple[str, str], dict[str, float]] = {}
+    for (cd, (loja, f)), t in fluxo.items():
+        trechos.setdefault((cd, loja), {})[f] = t
+    return trechos
 
 
 def _plano(
-    nome: str, inst: Instancia, linhas: list[tuple[str, str, tuple, dict[str, int]]]
+    nome: str, inst: Instancia, linhas: list[tuple[str, str, dict[str, float], dict[str, int]]]
 ) -> Plano:
     saidas = inst.cfg["malha_atual"]["frequencia"]
     return Plano(
@@ -44,11 +52,7 @@ def _plano(
             columns=["origem", "linha", "veiculo", "por_semana"],
         ),
         cargas=pd.DataFrame(
-            [
-                (cd, loja, loja, f, inst.demanda.at[loja, f])
-                for cd, loja, fs, _ in linhas
-                for f in fs
-            ],
+            [(cd, loja, loja, f, t) for cd, loja, ts, _ in linhas for f, t in ts.items()],
             columns=["origem", "linha", "destino", "familia", "peso_t"],
         ),
         frequencia=pd.DataFrame(
@@ -58,18 +62,21 @@ def _plano(
     ).sem_zeros()
 
 
-def malha_de_hoje(inst: Instancia) -> Plano:
-    """Um veículo padrão nos dias fixos, e mais de um por dia só quando a carga não cabe."""
+def malha_de_hoje(inst: Instancia, fluxo: Fluxo | None = None) -> Plano:
+    """Um veículo padrão nos dias fixos, e mais de um por dia só quando a carga não cabe.
+
+    `fluxo` troca a escolha dos CDs e mantém o resto da regra.
+    """
     v = inst.veiculos[inst.cfg["malha_atual"]["veiculo"]]
     dias = inst.cfg["malha_atual"]["frequencia"]
     uso = inst.cfg["servico"]["ocupacao_de_projeto"]
     linhas = []
-    for (cd, loja), fs in _por_trecho(inst).items():
-        peso = sum(inst.demanda.at[loja, f] for f in fs)
-        volume = sum(inst.demanda.at[loja, f] * inst.familias[f].m3_por_t for f in fs)
+    for (cd, loja), ts in _por_trecho(fluxo or fluxo_de_hoje(inst)).items():
+        peso = sum(ts.values())
+        volume = sum(t * inst.familias[f].m3_por_t for f, t in ts.items())
         cargas = max(peso / (uso * v.carga_t), volume / (uso * v.volume_m3))
         por_dia = max(1, math.ceil(cargas / dias - FOLGA))
-        linhas.append((cd, loja, fs, {v.id: dias * por_dia}))
+        linhas.append((cd, loja, ts, {v.id: dias * por_dia}))
     return _plano("hoje", inst, linhas)
 
 
@@ -78,8 +85,14 @@ def veiculo_certo(inst: Instancia) -> Plano:
     frotas = Frotas(inst)
     dias = inst.cfg["malha_atual"]["frequencia"]
     linhas = []
-    for (cd, loja), fs in _por_trecho(inst).items():
-        padrao = next(p for p in gerar(inst, frotas, cd, loja, fs, (dias,)) if p.familias == (fs,))
+    for (cd, loja), ts in _por_trecho(fluxo_de_hoje(inst)).items():
+        fs = tuple(ts)
+        padroes = gerar(inst, frotas, cd, loja, fs, (dias,))
+        padrao = next((p for p in padroes if p.familias == (fs,)), None)
+        if padrao is None:
+            raise SemSolucao(
+                f"{cd} → {loja}: a carga não cabe nos veículos de {dias} dias por semana"
+            )
         viagens = {v.id: n * dias for v, n in zip(inst.de_loja, padrao.por_dia, strict=True) if n}
-        linhas.append((cd, loja, fs, viagens))
+        linhas.append((cd, loja, ts, viagens))
     return _plano("veiculo_certo", inst, linhas)

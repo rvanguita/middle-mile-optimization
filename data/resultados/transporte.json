@@ -11,6 +11,10 @@
   "frete_cheio_hoje": 2300972.16847,
   "frete_cheio_otimo": 2276677.58719,
   "reducao": 0.010558,
+  "frete_pago_hoje": 3996632.062969,
+  "frete_pago_na_troca": 4144774.557276,
+  "viagens_hoje": 430.0,
+  "viagens_na_troca": 442.0,
   "t_que_trocam_de_cd": 330.224037,
   "lojas_que_trocam_de_cd": 15,
   "cds": {

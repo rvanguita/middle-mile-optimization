@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from itertools import product
 from typing import Any
 
 import pandas as pd
 
+from malha.config import Config
 from malha.dominio import Instancia
 
 
@@ -14,6 +16,18 @@ def trocar(inst: Instancia, troca: dict[str, Any]) -> Instancia:
     secoes = {k: v for k, v in troca.items() if k not in ("nome", "vezes_a_demanda")}
     nova = inst.com_config(**secoes)
     return nova.com_demanda(nova.demanda * troca.get("vezes_a_demanda", 1.0))
+
+
+def grade_dos_hubs(cfg: Config) -> list[tuple[int, float]]:
+    """Lojas por viagem e custo fixo do hub, em todas as combinações de `quando_vale_o_hub`.
+
+    O que vale na operação e a viagem de uma loja só entram mesmo que a lista do config não os
+    traga: os textos comparam essas células.
+    """
+    pedida = cfg["cenarios"]["quando_vale_o_hub"]
+    lojas = {1, cfg["limites"]["paradas_por_rota"], *pedida["paradas_por_rota"]}
+    custos = {cfg["custos"]["hub_fixo_semana"], *pedida["hub_fixo_semana"]}
+    return list(product(sorted(lojas), sorted(custos)))
 
 
 def envoltoria(pontos: pd.DataFrame) -> pd.DataFrame:

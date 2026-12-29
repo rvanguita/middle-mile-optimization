@@ -207,7 +207,7 @@ def _veiculos(cfg: Config) -> dict[str, Veiculo]:
     """Carga útil = soma dos limites por eixo menos a tara; frete pelo número de eixos."""
     piso = pd.read_csv(cfg.referencia / "piso_frete.csv", index_col="eixos")
     limites = pd.read_csv(cfg.referencia / "limites_peso.csv", index_col="grupo")["limite_t"]
-    ajuste = cfg["custos"].get("reajuste_frete", 1.0)
+    ajuste = cfg["custos"]["reajuste_frete"]
     return {
         nome: Veiculo(
             id=nome,

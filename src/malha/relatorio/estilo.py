@@ -5,6 +5,8 @@ A cor diz o que a coisa é, e não a posição dela no gráfico: a malha propost
 
 from __future__ import annotations
 
+import numpy as np
+
 PLANOS = {
     "hoje": "Hoje",
     "veiculo_certo": "Veículo certo",
@@ -41,7 +43,15 @@ TERRA = "#ececec"  # os estados, no mapa
 DESTAQUE = "#257de0"  # a malha proposta
 NEUTRO = "#8c8c8c"  # a de hoje e as intermediárias
 ALERTA = "#f47230"
-RAMPA = ("#84b9f3", "#338ced", "#1757ac")  # três níveis em ordem: hub barato, médio e caro
+RAMPA = ("#84b9f3", "#338ced", "#1757ac")  # níveis em ordem, como o custo do hub: do menor ao maior
+
+
+def rampa(niveis: int) -> list[str]:
+    """Uma cor por nível, da mais clara à mais escura. Com três níveis, são as da RAMPA."""
+    canais = np.array([[int(cor[i : i + 2], 16) for i in (1, 3, 5)] for cor in RAMPA]).T
+    onde, pontos = np.linspace(0, len(RAMPA) - 1, niveis), range(len(RAMPA))
+    tons = zip(*(np.interp(onde, pontos, canal) for canal in canais), strict=True)
+    return ["#" + "".join(f"{round(x):02x}" for x in tom) for tom in tons]
 
 
 def numero(valor: float, casas: int = 0) -> str:

@@ -123,6 +123,10 @@ A malha de hoje, depois da limpeza:
 | OTIF | 99,7% |
 <!-- fim:diagnostico -->
 
+Nas tabelas seguintes, a malha de hoje custa um pouco menos. Elas usam a demanda média medida no histórico, e
+com ela um dos trechos cabe em uma carreta por dia, em vez de duas. O resto da diferença é a volta vazia, que o
+histórico sorteia viagem a viagem.
+
 A matriz origem–destino, em toneladas por semana. O detalhe por loja está em
 [`matriz_od.csv`](../data/resultados/matriz_od.csv):
 
@@ -202,7 +206,7 @@ resolve o exemplo P&T de Hillier e Lieberman, com ótimo conhecido.
 **Resultado.**
 
 <!-- tabela:transporte -->
-Trocar o CD de 15 lojas, sem mudar mais nada, baixa o frete em 1,1%. São 330 t por semana que mudam de origem.
+Com a carreta sempre cheia, trocar o CD de 15 lojas baixaria o frete em 1,1%. São 330 t por semana que mudam de origem.
 
 | CD | Capacidade (t) | Hoje (t) | Ótimo (t) | Vale 1 t a mais |
 | --- | ---: | ---: | ---: | ---: |
@@ -210,16 +214,19 @@ Trocar o CD de 15 lojas, sem mudar mais nada, baixa o frete em 1,1%. São 330 t 
 | CD Contagem | 1.050 | 1.010 | 1.050 | R$ 11 |
 | CD Joinville | 2.700 | 2.457 | 2.272 | – |
 | CD Simões Filho | 600 | 224 | 409 | – |
+
+Mas a carreta de hoje não anda cheia. Com os mesmos dias e o mesmo veículo, essa troca aumenta o frete pago em 3,7%: as viagens vão de 430 para 442 por semana.
 <!-- fim:transporte -->
 
-**Leitura gerencial.** O mapa de "qual CD atende qual estado" já é quase o melhor possível. Trocar o CD de
-algumas lojas ajuda pouco, e ampliar um CD também: o preço-sombra é baixo perto do custo por tonelada.
-Investir em capacidade não resolve o que o diagnóstico mostrou.
+**Leitura gerencial.** O mapa de "qual CD atende qual estado" já é quase o melhor possível. Trocar só o CD de
+algumas lojas ganharia pouco com a carreta cheia e, do jeito que a malha roda hoje, encarece. Ampliar um CD
+também ajuda pouco: o preço-sombra é baixo perto do custo por tonelada. Investir em capacidade não resolve o
+que o diagnóstico mostrou.
 
 ## Exercício 3: localização de hubs
 
-**Dados.** Os municípios candidatos, com custo fixo, capacidade e raio de atendimento, e o custo de levar a
-carga de cada loja por cada hub com o veículo cheio.
+**Dados.** Os municípios candidatos, com custo fixo, capacidade e raio de atendimento de até 700 km, e o custo
+de levar a carga de cada loja por cada hub com o veículo cheio.
 
 **Formulação.** $`y_h`$ abre o hub e $`x_{ih}`$ é a parte da loja $`i`$ atendida por ele. A entrega direta entra
 como mais uma opção, sem custo fixo:
@@ -263,7 +270,8 @@ suposição cai.
 \min \sum_b c_b \, s_b \quad \text{com} \quad \sum_b m_{bk} = n_k, \quad \sum_k p_k \, m_{bk} \le q_b \, s_b, \quad \sum_k u_k \, m_{bk} \le U_b \, s_b
 ```
 
-Barra de aço de 12 m só entra em veículo longo.
+Barra de aço de 12 m só entra em veículo longo. O caso sem carreta na loja, no exercício 7, supõe o aço
+dobrado, que cabe no truck.
 
 **Estratégia.** O modelo exato ao lado da heurística *first-fit decreasing*, que uma planilha faz. O limite
 inferior vem do peso e do volume totais. Depois, uma pergunta prática: os planos, feitos em toneladas,
@@ -345,6 +353,7 @@ As restrições garantem que:
 - cada família de cada loja sai de um lugar só;
 - o que entra no hub é o que sai, família por família;
 - CDs e hubs respeitam a capacidade;
+- um hub só atende loja a até 700 km, e uma loja recebe no máximo quatro veículos por dia de cada origem;
 - a ligação CD → hub tem frequência mínima e veículo para o peso, o volume e as barras longas;
 - a frota limitada não passa do que existe;
 - nenhuma loja espera mais que o prazo máximo, e o prazo médio não passa do de hoje.
@@ -373,6 +382,8 @@ escolhe entre as colunas geradas, primeiro sem hub e depois com hubs, a partir d
 <!-- tabela:linhas_da_proposta -->
 A proposta tem 99 linhas, contra 184 hoje: 39 param em 1 loja, 33 param em 2 lojas e 27 param em 3 lojas. A mais longa roda 3.031 km até a última parada.
 <!-- fim:linhas_da_proposta -->
+
+A grade a implantar, linha por linha, está em [`linhas.csv`](../data/resultados/linhas.csv).
 
 ![Mapa das linhas de entrega de hoje e das linhas da proposta](figuras/mapa.png)
 
@@ -404,7 +415,7 @@ assim que é conferido.
 **Resultado: o prazo.**
 
 <!-- tabela:prazo -->
-Tirar 0,35 dia do prazo médio custa R$ 83 mil por semana (+3,5%). Daí para baixo o preço sobe rápido: entregar em 1,9 dia custa R$ 3,98 mi. Hoje se gastam R$ 4,00 mi para entregar em 2,9 dias.
+Tirar 0,35 dia do prazo médio custa R$ 83 mil por semana (+3,5%). O valor exato fica entre R$ 74 mil e R$ 104 mil, porque as duas malhas podem estar a até 0,9% do ótimo. Tirar mais que isso encarece rápido: entregar em 1,9 dia custa R$ 3,98 mi. Hoje se gastam R$ 4,00 mi para entregar em 2,9 dias.
 <!-- fim:prazo -->
 
 ![Custo mínimo por semana para cada prazo médio](figuras/curva.png)
@@ -422,7 +433,7 @@ Tirar 0,35 dia do prazo médio custa R$ 83 mil por semana (+3,5%). Daí para bai
 <!-- fim:curva -->
 
 **Resultado: quando o hub vale a pena.** Cada célula traz a economia encontrada e a máxima possível sobre a
-melhor malha sem hub:
+melhor malha sem hub, todas com o prazo médio de hoje como limite:
 
 <!-- tabela:hub -->
 | Lojas por viagem | Hub a R$ 15 mil por semana | Hub a R$ 30 mil por semana | Hub a R$ 60 mil por semana |
@@ -434,10 +445,11 @@ melhor malha sem hub:
 
 ![Economia dos hubs conforme o número de lojas por viagem e o custo fixo do hub](figuras/quando_vale_o_hub.png)
 
-Tudo isso supõe que a loja receba carreta:
+Tudo isso supõe que um hub só atenda loja a até 700 km e que a loja receba carreta. A segunda hipótese pesa
+mais:
 
 <!-- tabela:sem_carreta -->
-Se só truck e bitruck entram na loja, a melhor malha abre hub em Uberlândia, Duque de Caxias e Feira de Santana, e custa 5,0% menos que a melhor sem hub. Nenhuma com hubs passaria de 5,7%.
+Se só truck e bitruck entram na loja, com o aço dobrado para caber neles, a melhor malha abre hub em Uberlândia, Duque de Caxias e Feira de Santana, e custa 5,0% menos que a melhor sem hub. Nenhuma com hubs passaria de 5,7%.
 <!-- fim:sem_carreta -->
 
 **Resultado: o dia a dia.**
@@ -472,7 +484,7 @@ A malha com hubs só parece aguentar melhor a demanda extra porque promete prazo
 promessa para todas, ela fica atrás da proposta.
 
 <!-- tabela:folga -->
-Planejar o veículo cheio até o limite parece 7,1% mais barato no plano. Na simulação, custa R$ 2,22 mi, contra R$ 2,36 mi do plano com folga, e o OTIF vai de 98,9% para 89,8%.
+Planejar o veículo cheio até o limite parece 7,1% mais barato no plano (entre 6,2% e 7,8%, porque as duas malhas podem estar a até 0,9% do ótimo). Na simulação, custa R$ 2,22 mi, contra R$ 2,36 mi do plano com folga, e o OTIF vai de 98,9% para 89,8%.
 <!-- fim:folga -->
 
 <!-- tabela:hub_parado -->
@@ -496,8 +508,8 @@ Com a demanda acima do plano, o CD Contagem passaria do limite em 100% das seman
 **Leitura gerencial.** São quatro recados:
 
 - tirar um terço de dia do prazo custa pouco, e tirar um dia inteiro devolve toda a economia;
-- a decisão sobre o hub depende mais da operação que do aluguel. As perguntas são se as lojas aceitam
-  dividir viagem e se recebem carreta;
+- a decisão sobre o hub depende mais da operação que do aluguel. As perguntas são quantas lojas podem dividir
+  uma viagem e se elas recebem carreta;
 - a malha proposta troca folga por economia. Falta de veículo e estrada incerta quase não a afetam;
   demanda acima do plano afeta;
 - o CD Contagem é o ponto fraco das duas malhas, e a proposta pede um pouco mais dele. Com demanda acima do
@@ -538,27 +550,27 @@ As provas de cada método:
 O custo de rodar tudo, num contêiner com 3 GB de limite:
 
 <!-- tabela:execucao -->
-A rodada completa levou 11,6 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
+A rodada completa levou 12,5 minutos e usou até 2,1 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
 
 | Etapa | Segundos | Pico de memória (MB) |
 | --- | ---: | ---: |
-| `dados` | 4 | 196 |
-| `diagnostico` | 3 | 274 |
-| `transporte` | 4 | 125 |
-| `hubs` | 22 | 1.047 |
-| `malha` | 101 | 1.216 |
-| `cargas` | 10 | 855 |
-| `rotas` | 15 | 371 |
-| `cenarios` | 534 | 1.879 |
-| **Total, e maior pico** | 694 | 1.879 |
+| `dados` | 4 | 242 |
+| `diagnostico` | 3 | 388 |
+| `transporte` | 3 | 126 |
+| `hubs` | 20 | 1.049 |
+| `malha` | 103 | 1.226 |
+| `cargas` | 10 | 857 |
+| `rotas` | 17 | 393 |
+| `cenarios` | 592 | 2.148 |
+| **Total, e maior pico** | 753 | 2.148 |
 <!-- fim:execucao -->
 
 ## 4. Resultados da otimização
 
 <!-- tabela:resumo -->
-- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias.
-- **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
-- **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana.
+- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias. A melhor malha sem hub e com uma loja por viagem custa R$ 3,45 mi em 2,8 dias; contra ela, a economia é de 32%.
+- **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%, ou 2,9% se o hub puder atender loja a até 3.000 km. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
+- **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana, com prazo médio de 2,9 dias. O ganho exato fica entre 7,8% e 9,5%, porque as duas malhas podem estar a até 1,0% do ótimo.
 - **O preço é ter menos folga.** Na simulação do dia a dia, 98,9% dos pedidos chegam inteiros e no prazo, contra 99,8% na malha de hoje. Se a demanda vier 10% acima do plano, são 90,6%, contra 99,2%.
 <!-- fim:resumo -->
 
@@ -577,6 +589,8 @@ De onde vem o custo de cada uma:
 | Custo fixo dos hubs | – | – | 240 | 300 | – |
 | Manuseio nos hubs | – | – | 47 | 40 | – |
 | **Total** | 3.997 | 3.451 | 2.944 | 2.587 | 2.362 |
+| Prazo médio | 2,9 dias | 2,8 dias | 2,9 dias | 2,9 dias | 2,8 dias |
+| Distância máxima do ótimo | – | 0,0% | 0,4% | 1,0% | 0,9% |
 <!-- fim:custos -->
 
 As duas malhas com hubs gastam menos no trecho direto, e o que economizam ali vai embora no trecho até o
@@ -625,7 +639,8 @@ Das 60 lojas, 23 passam a receber mais rápido (até 0,7 dia a menos), 7 ficam c
 
 ## 7. Análise de sensibilidade
 
-Cada linha troca uma hipótese, refaz a malha de hoje e resolve o modelo de novo:
+Cada linha troca uma hipótese, refaz a malha de hoje e resolve o modelo de novo, com o prazo médio de hoje
+como limite:
 
 <!-- tabela:sensibilidade -->
 | Hipótese | Hoje | Melhor malha | Diferença | Hubs | Economia dos hubs | Distância máxima do ótimo |
@@ -640,10 +655,11 @@ Cada linha troca uma hipótese, refaz a malha de hoje e resolve o modelo de novo
 | CD Contagem 20% maior | R$ 4,00 mi | R$ 2,36 mi | −41% | 0 | 0,0% a 0,9% | 0,9% |
 | Parada a mais paga o dobro | R$ 4,00 mi | R$ 2,43 mi | −39% | 0 | 0,0% a 1,1% | 1,1% |
 | Só carreta de 5 eixos na loja | R$ 4,00 mi | R$ 2,50 mi | −38% | 0 | 0,0% a 1,1% | 1,1% |
+| Hub atende loja a até 3.000 km | R$ 4,00 mi | R$ 2,34 mi | −41% | 1 | 1,0% a 2,9% | 1,9% |
 | Carreta não entra na loja | R$ 4,21 mi ¹ | R$ 2,89 mi | −31% | 3 | 5,0% a 5,7% | 0,7% |
 | Veículos cheios até o limite | R$ 3,84 mi | R$ 2,19 mi | −43% | 0 | 0,0% a 0,8% | 0,8% |
 
-¹ Nesse caso, a malha de hoje não caberia na operação: passa da capacidade de um CD ou do limite de veículos por dia numa loja.
+¹ Não caberia na operação: passa de um limite, como a capacidade de um CD, o número de veículos por dia numa loja ou o prazo máximo.
 <!-- fim:sensibilidade -->
 
 A economia dos hubs vai da encontrada à máxima possível.
@@ -652,9 +668,10 @@ A economia dos hubs vai da encontrada à máxima possível.
 capacidade do CD. Ela depende de duas coisas. Quanto menor a carga de cada loja, mais vazia anda a malha de
 hoje e mais se ganha ao juntar lojas. E quanto menor o veículo que entra na loja, menos se ganha.
 
-**Os hubs.** Só uma linha muda a decisão: a da loja que não recebe carreta. Ali o hub é o único jeito de usar
-veículo grande em parte do caminho. Nas outras, o ganho dele é quase nada, mesmo onde o modelo abre um. Nem a
-parada pelo dobro do preço nem a loja que só recebe a carreta de cinco eixos mudam isso.
+**Os hubs.** Duas linhas pesam na decisão. A primeira é a da loja que não recebe carreta: ali o hub é o único
+jeito de usar veículo grande em parte do caminho. A segunda é a do hub que alcança lojas bem mais longe: um
+deles passa a se pagar, mas por pouco. Nas outras, o ganho dele é quase nada, mesmo onde o modelo abre um. Nem
+a parada pelo dobro do preço nem a loja que só recebe a carreta de cinco eixos mudam isso.
 
 ## 8. Riscos e limitações
 
@@ -671,6 +688,7 @@ parada pelo dobro do preço nem a loja que só recebe a carreta de cinco eixos m
 - Estoque: receber de um CD em outros dias pode exigir mais estoque na loja.
 - Carga de retorno: a parte das viagens que volta cheia é um número só, igual em todos os trechos.
 - Diferença entre cidades no custo do hub, que aqui é o mesmo em todas.
+- Hub a mais de 700 km da loja. O limite é uma hipótese, e a sensibilidade mostra o que muda com outro.
 - Pico de carga num CD. O modelo respeita a capacidade na semana média, e a simulação não barra o que passa
   dela.
 
@@ -710,8 +728,9 @@ A ordem segue o risco: primeiro o que não muda nada para a loja.
 5. **Não encher o plano até o limite.** A folga de projeto é o que segura o serviço.
 6. **Refazer a grade quando a demanda média mudar.** O sinal é a média de quatro semanas passar do plano, não
    uma semana ruim. O CD Contagem é o primeiro a olhar: ele já trabalha perto do limite.
-7. **Não contratar hub antes da resposta do item 3.** Se as lojas recebem carreta e podem dividir viagem, o
-   hub não se paga. Se boa parte delas não recebe, é a primeira conta a refazer.
+7. **Não contratar hub antes da resposta do item 3.** Se as lojas recebem carreta e até três podem dividir a
+   viagem, o hub não se paga. Se só duas podem, ou se boa parte delas não recebe carreta, é a primeira conta a
+   refazer.
 
 **Como acompanhar:** carga, custo por tonelada, ocupação, OTIF e viagens avulsas, por CD e por semana. A
 consulta [`09_acompanhamento.sql`](../sql/09_acompanhamento.sql) já calcula tudo isso para a malha de hoje, com

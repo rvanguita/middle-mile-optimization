@@ -94,13 +94,13 @@ def quando_vale_o_hub(cfg: Config) -> Figure:
     grupos, custos = sorted(t["paradas_por_rota"].unique()), sorted(t["hub_fixo_semana"].unique())
     figura, eixo = _figura(3.8)
     passo, largura = 0.17, 0.09
-    for k, custo in enumerate(custos):
+    for k, (custo, cor) in enumerate(zip(custos, e.rampa(len(custos)), strict=True)):
         ganho = t[t["hub_fixo_semana"] == custo].set_index("paradas_por_rota").loc[grupos]
         x = [i + (k - (len(custos) - 1) / 2) * passo for i in range(len(grupos))]
         achado, maximo = 100 * ganho["parte"], 100 * ganho["parte_maxima"]
         eixo.vlines(x, achado, maximo, color=e.TINTA_2, linewidth=1.2)
         eixo.scatter(x, maximo, marker="_", s=60, color=e.TINTA_2, linewidth=1.2)
-        eixo.bar(x, achado, largura, color=e.RAMPA[k], label=e.mil(custo))
+        eixo.bar(x, achado, largura, color=cor, label=e.mil(custo))
         for a, valor, topo in zip(x, ganho["parte"], maximo, strict=True):
             casas = 0 if valor >= 0.095 else 1
             nota = {"xytext": (0, 5), "textcoords": "offset points", "ha": "center"}

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from itertools import product
-
 import pandas as pd
 
-from malha.cenarios.otimizacao import envoltoria, trocar
+from malha.cenarios.otimizacao import envoltoria, grade_dos_hubs, trocar
 from malha.cenarios.replicas import intervalo, parada_no_meio, replica
 from malha.conferidor import conferir
 from malha.config import Config
@@ -14,6 +12,7 @@ from malha.dominio import Instancia
 from malha.etapas.comum import (
     COMO_PAROU,
     aprovar,
+    buscar,
     do_solver,
     gravar,
     gravar_tabela,
@@ -25,7 +24,7 @@ from malha.etapas.malha import FINAL
 from malha.modelos.colunas import otimizar_com_rotas
 from malha.modelos.diretas import malha_de_hoje
 from malha.modelos.malha import otimizar
-from malha.paralelo import em_paralelo, rodar
+from malha.paralelo import em_paralelo
 from malha.plano import Plano, e_hub, medir
 from malha.relatorio import estilo as e
 
@@ -51,7 +50,7 @@ def executar(cfg: Config) -> None:
         f"hub_{custo}_{n}": trocar(
             inst, {"limites": {"paradas_por_rota": n}, "custos": {"hub_fixo_semana": custo}}
         )
-        for n, custo in product(*c["quando_vale_o_hub"].values())
+        for n, custo in grade_dos_hubs(cfg)
     }
     # Duas células da grade são malhas que a etapa anterior já resolveu.
     custo_base = cfg["custos"]["hub_fixo_semana"]
@@ -66,7 +65,7 @@ def executar(cfg: Config) -> None:
         if nome not in prontas:
             uma_loja = x.cfg["limites"]["paradas_por_rota"] == 1
             tarefas.append((otimizar if uma_loja else otimizar_com_rotas, x, nome, igual_a_hoje))
-    achados = em_paralelo(rodar, tarefas, cfg["solver"]["processos"])
+    achados = em_paralelo(buscar, tarefas, cfg["solver"]["processos"])
     operacoes = hipoteses | grade
     medidas = {
         p.nome: p.solucao | aprovar(operacoes.get(p.nome, inst), p) | {"hubs_abertos": p.hubs}
@@ -114,7 +113,7 @@ def _curva(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
 def _grade(cfg: Config, malha: dict, medidas: dict[str, dict]) -> list[dict]:
     """O ganho dos hubs para cada custo fixo deles e cada número de lojas por viagem."""
     linhas = []
-    for n, custo in product(*cfg["cenarios"]["quando_vale_o_hub"].values()):
+    for n, custo in grade_dos_hubs(cfg):
         m = medidas[f"hub_{custo}_{n}"]
         sem_hub = m.get("custo_sem_hub", malha["direta"]["custo"])
         linhas.append(
@@ -153,7 +152,8 @@ def _sensibilidade(
 
     A de hoje entra mesmo que a hipótese a torne inviável: `hoje_cabe` diz se é o caso.
     """
-    casos = {"base": ("Como está", malha["hoje"]["custo"], True, malha[FINAL])}
+    hoje = malha["hoje"]
+    casos = {"base": ("Como está", hoje["custo"], hoje["cabe"], malha[FINAL])}
     for nome, inst in hipoteses.items():
         hoje = malha_de_hoje(inst)
         rotulo = cfg["cenarios"]["sensibilidade"][nome]["nome"]
@@ -187,12 +187,13 @@ def _simular(cfg: Config, inst: Instancia, sem_folga: tuple[Instancia, Plano]) -
     """As malhas com os mesmos pedidos, e o que acontece quando algo sai do previsto."""
     planos = {nome: ler_plano(cfg, nome) for nome in SIMULADOS}
     troncos = planos["hubs"].cargas[e_hub(planos["hubs"].cargas["destino"])]
-    maior = troncos.groupby("destino")["peso_t"].sum().idxmax()
-    parada = parada_no_meio(inst, maior)
+    maior = troncos.groupby("destino")["peso_t"].sum().idxmax() if len(troncos) else None
+    parada = parada_no_meio(inst, maior) if maior else None
     estresse = cfg["cenarios"]["estresse"]
     casos = [(inst, p, "normal", parada if p.hubs else None, False) for p in planos.values()]
     casos.append((*sem_folga, "sem_folga", None, False))
-    casos.append((inst, planos["hubs"], "hub_parado", parada, True))
+    if parada:
+        casos.append((inst, planos["hubs"], "hub_parado", parada, True))
     for nome, troca in estresse.items():
         casos += [
             (trocar(inst, troca), planos[p], nome, None, False) for p in ("hoje", "hubs", FINAL)
@@ -217,8 +218,6 @@ def _simular(cfg: Config, inst: Instancia, sem_folga: tuple[Instancia, Plano]) -
             f"{e.numero(r['avulsas']['media'], 1)} avulsas"
         )
     normal = periodo.loc["normal"]
-    na_parada = tabela[tabela["janela"] == "parada"].set_index("replica")
-    aberto, fechado = (na_parada[na_parada["caso"] == c] for c in ("normal", "hub_parado"))
     return {
         "replicas": n,
         "casos": resumo,
@@ -226,11 +225,20 @@ def _simular(cfg: Config, inst: Instancia, sem_folga: tuple[Instancia, Plano]) -
         "final_menos_hoje": {
             m: intervalo(normal.loc[FINAL, m] - normal.loc["hoje", m]) for m in MEDIDAS
         },
-        "hub_parado": {
-            "hub": maior,
-            "nome": inst.nome(maior),
-            "funcionando": {m: intervalo(aberto[m]) for m in MEDIDAS},
-            "parado": {m: intervalo(fechado[m]) for m in MEDIDAS},
-            "diferenca": {m: intervalo(fechado[m] - aberto[m]) for m in MEDIDAS},
-        },
+        "hub_parado": _hub_parado(inst, maior, tabela) if maior else None,
+    }
+
+
+def _hub_parado(inst: Instancia, hub: str, tabela: pd.DataFrame) -> dict:
+    """A malha com hubs na semana da parada e na seguinte, com o maior deles aberto e fechado."""
+    janela = tabela[(tabela["janela"] == "parada") & (tabela["plano"] == "hubs")]
+    aberto, fechado = (
+        janela[janela["caso"] == caso].set_index("replica") for caso in ("normal", "hub_parado")
+    )
+    return {
+        "hub": hub,
+        "nome": inst.nome(hub),
+        "funcionando": {m: intervalo(aberto[m]) for m in MEDIDAS},
+        "parado": {m: intervalo(fechado[m]) for m in MEDIDAS},
+        "diferenca": {m: intervalo(fechado[m] - aberto[m]) for m in MEDIDAS},
     }

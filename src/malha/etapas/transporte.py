@@ -6,8 +6,9 @@ import pandas as pd
 
 from malha.config import Config
 from malha.etapas.comum import gravar, gravar_tabela, operacao
-from malha.modelos.diretas import cd_de_hoje
+from malha.modelos.diretas import cd_de_hoje, fluxo_de_hoje, malha_de_hoje
 from malha.modelos.transporte import EXEMPLO_PT, OTIMO_PT, da_malha, resolver
+from malha.plano import medir
 from malha.relatorio import estilo as e
 
 
@@ -15,7 +16,7 @@ def executar(cfg: Config) -> None:
     inst = operacao(cfg)
     oferta, demanda, custo = da_malha(inst)
     melhor = resolver(oferta, demanda, custo)
-    hoje = {(cd, destino): demanda[destino] for destino, cd in cd_de_hoje(inst).items()}
+    hoje = fluxo_de_hoje(inst)
 
     trocas = pd.DataFrame(
         [
@@ -29,6 +30,8 @@ def executar(cfg: Config) -> None:
 
     exemplo = resolver(*EXEMPLO_PT)
     custo_hoje = sum(custo[par] * t for par, t in hoje.items())
+    # O frete que se paga de verdade: a carreta sai nos dias fixos de hoje, cheia ou não.
+    pago, pago_na_troca = (medir(inst, malha_de_hoje(inst, f)) for f in (hoje, melhor.fluxo))
     gravar(
         cfg,
         "transporte",
@@ -42,6 +45,10 @@ def executar(cfg: Config) -> None:
             "frete_cheio_hoje": custo_hoje,
             "frete_cheio_otimo": melhor.custo,
             "reducao": 1 - melhor.custo / custo_hoje,
+            "frete_pago_hoje": pago["custo"],
+            "frete_pago_na_troca": pago_na_troca["custo"],
+            "viagens_hoje": pago["viagens"],
+            "viagens_na_troca": pago_na_troca["viagens"],
             "t_que_trocam_de_cd": trocas["t_por_semana"].sum(),
             "lojas_que_trocam_de_cd": trocas["loja"].nunique(),
             "cds": {
@@ -57,4 +64,7 @@ def executar(cfg: Config) -> None:
         },
     )
     menos = e.porcento(1 - melhor.custo / custo_hoje, 1)
-    print(f"trocar o CD baixa o frete da carreta cheia em {menos}")
+    mais = e.porcento(pago_na_troca["custo"] / pago["custo"] - 1, 1)
+    print(
+        f"trocar o CD baixa o frete da carreta cheia em {menos}; no frete pago, a mudança é {mais}"
+    )

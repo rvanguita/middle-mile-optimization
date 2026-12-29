@@ -28,6 +28,7 @@
       "frota_carreta_6": 0.0,
       "frota_bitrem": 0.0,
       "frota_rodotrem": 0.0,
+      "cabe": true,
       "hubs_abertos": []
     },
     "veiculo_certo": {
@@ -58,6 +59,7 @@
       "frota_carreta_6": 17.956556,
       "frota_bitrem": 0.0,
       "frota_rodotrem": 0.0,
+      "cabe": true,
       "hubs_abertos": []
     },
     "direta": {

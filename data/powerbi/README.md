@@ -5,8 +5,8 @@ semana.
 
 | Tabela | Uma linha é |
 | --- | --- |
-| `fato_viagem` | uma linha de transporte do plano, com um tipo de veículo |
-| `fato_fluxo` | a carga de uma família entre uma origem e um destino |
+| `fato_viagem` | uma linha de transporte do plano, com um tipo de veículo; o destino é a última parada |
+| `fato_fluxo` | a carga de uma família entre uma origem e um destino, com a parte dela no frete |
 | `fato_indicador` | um indicador de um plano, como custo ou prazo médio |
 | `dim_plano` | uma malha: a de hoje, os passos e a proposta |
 | `dim_local` | um CD, hub candidato ou loja, com coordenadas |
@@ -51,15 +51,21 @@ DIVIDE (
 ) - 1
 
 Frete que chega =
-CALCULATE ( [Frete por semana], USERELATIONSHIP ( fato_viagem[destino], dim_local[local] ) )
+CALCULATE (
+    SUM ( fato_fluxo[frete_por_semana] ),
+    USERELATIONSHIP ( fato_fluxo[destino], dim_local[local] )
+)
 ```
 
-Três cuidados:
+Quatro cuidados:
 
+- **Frete por loja sai de `fato_fluxo`.** Uma viagem pode parar em até três lojas, e `fato_viagem[destino]` é só
+  a última. Em `fato_fluxo`, o frete da viagem é dividido pelas cargas dela, em toneladas × km rodados. As
+  duas tabelas têm o mesmo total.
 - **Não some planos.** Use sempre um filtro ou um eixo de `dim_plano`.
 - **O frete não é o custo todo.** Aluguel e manuseio dos hubs estão em `fato_indicador`, em "Custo por
   semana".
 - **Percentuais são frações.** Em `fato_indicador`, 0,83 com a unidade `%` quer dizer 83%.
 
-Um teste confere que o frete e as toneladas destas tabelas fecham com os planos. As medidas em DAX não foram
-executadas no Power BI Desktop.
+Um teste confere que o frete e as toneladas destas tabelas fecham com os planos, e que toda loja tem frete. As
+medidas em DAX não foram executadas no Power BI Desktop.

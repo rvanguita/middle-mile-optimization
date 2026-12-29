@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -12,6 +13,7 @@ from malha.conferidor import conferir
 from malha.config import Config
 from malha.dados.consultas import demanda
 from malha.dominio import Instancia, montar
+from malha.modelos.solver import SemSolucao
 from malha.plano import Plano, medir
 
 TABELAS_DO_PLANO = ("viagens", "cargas", "frequencia")
@@ -61,6 +63,16 @@ def operacao(cfg: Config) -> Instancia:
     return inst.com_demanda(demanda(inst, ler_tabela(cfg, "demanda_media")))
 
 
+def buscar(otimizar: Callable[..., Plano], inst: Instancia, nome: str, opcoes: dict) -> Plano:
+    """A melhor malha. Se nenhuma atende às restrições, o erro diz em que caso do config.yaml."""
+    try:
+        return otimizar(inst, nome, opcoes)
+    except SemSolucao as erro:
+        raise SemSolucao(
+            f"`{nome}` não tem solução com os limites do config.yaml ({erro})"
+        ) from erro
+
+
 def aprovar(inst: Instancia, plano: Plano) -> dict[str, float]:
     """Os indicadores de um plano que passou no conferidor."""
     if problemas := conferir(inst, plano):
@@ -68,9 +80,21 @@ def aprovar(inst: Instancia, plano: Plano) -> dict[str, float]:
     return medir(inst, plano)
 
 
-def gravar_plano(cfg: Config, inst: Instancia, plano: Plano) -> dict[str, float]:
-    """Confere o plano, grava as tabelas e devolve os indicadores."""
-    medidas = aprovar(inst, plano)
+def medir_mesmo_que_nao_caiba(inst: Instancia, plano: Plano) -> dict[str, float | bool]:
+    """Os indicadores de uma malha que serve de comparação, e se ela caberia na operação.
+
+    A de hoje segue uma regra fixa, e as rotas decididas por último não olham o prazo. Com outra
+    hipótese no config.yaml, elas podem passar de um limite e ainda assim servem para comparar.
+    """
+    problemas = conferir(inst, plano)
+    if problemas:
+        print(f"aviso: a malha {plano.nome} não caberia na operação: " + "; ".join(problemas[:3]))
+    return medir(inst, plano) | {"cabe": not problemas}
+
+
+def gravar_plano(cfg: Config, inst: Instancia, plano: Plano, medidas: dict | None = None) -> dict:
+    """Grava as tabelas do plano e devolve os indicadores. Sem `medidas`, confere o plano antes."""
+    medidas = medidas or aprovar(inst, plano)
     for tabela in TABELAS_DO_PLANO:
         gravar_tabela(cfg, f"planos/{plano.nome}/{tabela}", getattr(plano, tabela))
     solucao = {k: v for k, v in plano.solucao.items() if k != "segundos"}

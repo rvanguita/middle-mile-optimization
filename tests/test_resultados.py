@@ -7,12 +7,14 @@ from collections.abc import Callable
 import pandas as pd
 import pytest
 
-from conftest import RAIZ, prosa
+from conftest import RAIZ, com_a_demanda_da_regra, prosa
+from malha.cenarios.otimizacao import grade_dos_hubs
 from malha.cenarios.simulador import promessa
 from malha.conferidor import conferir
 from malha.config import Config
 from malha.dominio import Instancia
 from malha.etapas.comum import ler_plano, operacao
+from malha.modelos.diretas import malha_de_hoje
 from malha.plano import medir
 from malha.relatorio.blocos import Resultados
 from malha.relatorio.estilo import PASSOS
@@ -40,6 +42,13 @@ def test_plano_publicado_passa_no_conferidor_e_repete_o_custo(cfg, publicada, r,
 
 
 # --- Coerência -----------------------------------------------------------------------------------
+
+
+def test_nenhuma_malha_publicada_leva_a_nota_de_que_nao_caberia(r):
+    rotas = r.json("rotas")
+    comparacoes = [r.planos["hoje"], r.planos["veiculo_certo"]]
+    comparacoes += [rotas[nome] for nome in ("direta", "hubs", "completa")]
+    assert all(m["cabe"] for m in comparacoes)
 
 
 def test_cada_passo_custa_no_maximo_o_anterior(r):
@@ -95,11 +104,9 @@ def test_nenhuma_solucao_parou_pelo_relogio(cfg, r):
     nos_cenarios = r.json("cenarios")["solucoes"]
     assert set(na_malha) == {"direta", "hubs", "localizacao", "completa"}
     casos = cfg["cenarios"]
-    grade = [len(x) for x in casos["quando_vale_o_hub"].values()]
     # A grade tem duas malhas que já estão em `na_malha`, e a curva, uma sem limite de prazo.
-    assert len(nos_cenarios) == (
-        len(casos["prazos"]) + 1 + len(casos["sensibilidade"]) + grade[0] * grade[1] - 2
-    )
+    grade = len(grade_dos_hubs(cfg)) - 2
+    assert len(nos_cenarios) == len(casos["prazos"]) + 1 + len(casos["sensibilidade"]) + grade
     for nome, m in (na_malha | nos_cenarios).items():
         assert m["parou_no_tempo"] is False, nome
         assert m.get("parou_no_tempo_sem_hub", False) is False, nome
@@ -120,14 +127,35 @@ def test_os_csvs_publicados_sao_os_que_os_resultados_geram(cfg, tmp_path):
 
 def test_modelo_estrela_fecha_com_os_planos(cfg, r):
     t = montar_estrela(cfg)
-    frete = t["fato_viagem"].groupby("plano")["frete_por_semana"].sum()
     entregas = t["fato_fluxo"].query("etapa == 'Entrega'")
     carga = entregas.groupby("plano")["t_por_semana"].sum()
     for nome in t["dim_plano"]["plano"]:
         m = r.planos[nome]
         esperado = m["frete_direto"] + m["frete_ate_o_hub"] + m["frete_do_hub"]
-        assert frete[nome] == pytest.approx(esperado, rel=1e-6)
+        for fato in ("fato_viagem", "fato_fluxo"):
+            frete = t[fato].groupby("plano")["frete_por_semana"].sum()
+            assert frete[nome] == pytest.approx(esperado, rel=1e-6), (nome, fato)
         assert carga[nome] == pytest.approx(m["toneladas"], rel=1e-6)
+
+
+def test_o_frete_de_uma_rota_se_divide_entre_as_lojas_dela(cfg, publicada, r):
+    """Toda loja tem frete em todo plano, e as cargas de uma linha somam o frete dela."""
+    fluxo = montar_estrela(cfg)["fato_fluxo"]
+    por_loja = fluxo[fluxo["etapa"] == "Entrega"].groupby(["plano", "destino"])["frete_por_semana"]
+    assert por_loja.sum().unstack().reindex(columns=publicada.lojas).gt(0).all(axis=None)
+
+    da_linha = r.tabela("planos/completa/cargas").drop_duplicates(["origem", "destino", "familia"])
+    chave = ["origem", "destino", "familia"]
+    juntas = da_linha.merge(fluxo[fluxo["plano"] == "completa"], on=chave)
+    soma = juntas.groupby(["origem", "linha"])["frete_por_semana"].sum()
+    frete = r.tabela("linhas").set_index(["origem", "linha"])["frete"]
+    assert soma.sort_index().to_numpy() == pytest.approx(frete.sort_index().to_numpy(), rel=1e-6)
+
+    # Numa rota, a mesma tonelada paga mais quanto mais longe vai.
+    x = juntas.assign(por_t=juntas["frete_por_semana"] / juntas["t_por_semana"])
+    for (_, linha), g in x[x["linha"].str.contains("+", regex=False)].groupby(["origem", "linha"]):
+        por_t = g.groupby("destino")["por_t"].mean().reindex(linha.split("+"))
+        assert por_t.is_monotonic_increasing and por_t.is_unique, linha
 
 
 @pytest.mark.parametrize(
@@ -190,6 +218,14 @@ def _economia_do_hub(r: Resultados):
     )
 
 
+def _carretas_que_mudaram(r: Resultados) -> list[tuple[int, int]]:
+    """Por semana, nos trechos em que o histórico e o plano de hoje não usam o mesmo número."""
+    historico = malha_de_hoje(com_a_demanda_da_regra(r.cfg)).viagens
+    t = historico.merge(ler_plano(r.cfg, "hoje").viagens, on=["origem", "linha"])
+    t = t[t["por_semana_x"] != t["por_semana_y"]]
+    return list(zip(t["por_semana_x"], t["por_semana_y"], strict=True))
+
+
 def _custo_de_tirar(r: Resultados, dias: float) -> float:
     """Quanto a malha encarece, em parte do custo, para entregar ao menos `dias` antes."""
     final, t = r.planos["completa"], r.tabela("curva")
@@ -207,8 +243,17 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
     "hub vale a pena quando as lojas não podem dividir viagem": lambda r: (
         _economia_do_hub(r).iloc[0].min() > 0.1
     ),
-    "Quando podem, só um hub barato se paga, e por pouco": lambda r: (
-        0.005 < _economia_do_hub(r).iloc[-1, 0] < 0.03 and _economia_do_hub(r).iloc[-1, -1] < 0.005
+    "Com até duas por viagem, ele ainda se paga, mas rende bem menos": lambda r: (
+        _economia_do_hub(r).loc[2].min() > 0.01
+        and (_economia_do_hub(r).loc[2] < 0.5 * _economia_do_hub(r).loc[1]).all()
+    ),
+    "Com até três, só um hub barato se paga, e por pouco": lambda r: (
+        0.005 < _economia_do_hub(r).loc[3].iloc[0] < 0.03
+        and _economia_do_hub(r).loc[3].iloc[-1] < 0.005
+    ),
+    "Com um alcance bem maior, um hub passa a compensar, também por pouco": lambda r: (
+        len(_casos(r)["hub_abertos"]["hub_longe"].split()) == 1
+        and 0.005 < _casos(r)["hub_parte"]["hub_longe"] < 0.03
     ),
     "quase não falha porque roda com metade do veículo vazia": lambda r: (
         _otif(r, "normal", "hoje") > 0.99 and 0.45 < r.planos["hoje"]["ocupacao"] < 0.55
@@ -222,10 +267,24 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         ler_plano(r.cfg, "hoje").frequencia["saidas"].eq(2).all()
         and set(ler_plano(r.cfg, "hoje").viagens["veiculo"]) == {"carreta_5"}
     ),
+    "Nas tabelas seguintes, a malha de hoje custa um pouco menos": lambda r: (
+        r.planos["hoje"]["custo"]
+        < r.json("diagnostico")["ano"]["custo_por_semana"]
+        < 1.02 * r.planos["hoje"]["custo"]
+    ),
+    "um dos trechos cabe em uma carreta por dia, em vez de duas": lambda r: (
+        _carretas_que_mudaram(r) == [(4, 2)]  # em dois dias por semana
+    ),
     "três dos quatro CDs passam do limite em algumas semanas do ano": lambda r: (
         (r.tabela("gargalos")["semanas_acima"] > 0).sum() == 3
     ),
     "já é quase o melhor possível": lambda r: r.json("transporte")["reducao"] < 0.03,
+    "uma loja recebe no máximo quatro veículos por dia de cada origem": lambda r: (
+        r.cfg["limites"]["veiculos_por_entrega"] == 4
+    ),
+    "do jeito que a malha roda hoje, encarece": lambda r: (
+        r.json("transporte")["frete_pago_na_troca"] > r.json("transporte")["frete_pago_hoje"]
+    ),
     "o preço-sombra é baixo perto do custo por tonelada": lambda r: (
         max(c["valor_de_1_t"] for c in r.json("transporte")["cds"].values())
         < 0.05 * r.planos["hoje"]["custo_por_t"]
@@ -256,6 +315,9 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
     ),
     "só o hub permite usar veículo grande em parte do caminho": lambda r: (
         r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]["abertos"] != []
+    ),
+    "A segunda hipótese pesa mais": lambda r: (
+        _casos(r)["hub_parte"]["sem_carreta"] > _casos(r)["hub_parte_maxima"]["hub_longe"]
     ),
     "depende mais da operação que do aluguel": lambda r: (
         _economia_do_hub(r).iloc[0].min() > _economia_do_hub(r).iloc[-1].max()
@@ -314,15 +376,23 @@ AFIRMACOES: dict[str, Callable[[Resultados], bool]] = {
         < _casos(r)["reducao"]["carreta_menor"]
         < _casos(r)["reducao"]["base"] - 0.03
     ),
-    "Se as lojas recebem carreta e podem dividir viagem, o hub não se paga": lambda r: (
+    "Se as lojas recebem carreta e até três podem dividir a viagem, o hub não se paga": lambda r: (
         r.ganho_do_hub(3)["parte"] < 0.005
     ),
-    "Só uma linha muda a decisão: a da loja que não recebe carreta": lambda r: (
-        _casos(r)["hub_parte"]["sem_carreta"] > 0.03
+    "Se só duas podem, ou se boa parte delas não recebe carreta, é a primeira conta": lambda r: (
+        r.ganho_do_hub(2)["parte"] > 0.01 and _casos(r)["hub_parte"]["sem_carreta"] > 0.01
+    ),
+    "A primeira é a da loja que não recebe carreta: ali o hub é o único jeito": lambda r: (
+        _casos(r)["hub_parte"].idxmax() == "sem_carreta"
+        and _casos(r)["hub_parte"]["sem_carreta"] > 0.03
+    ),
+    "um deles passa a se pagar, mas por pouco": lambda r: (
+        len(_casos(r)["hub_abertos"]["hub_longe"].split()) == 1
+        and 0.005 < _casos(r)["hub_parte"]["hub_longe"] < 0.03
     ),
     "Nas outras, o ganho dele é quase nada, mesmo onde o modelo abre um": lambda r: (
-        _casos(r).drop(index="sem_carreta")["hub_parte"].max() < 0.005
-        and _casos(r).drop(index="sem_carreta")["hub_abertos"].notna().any()
+        (outras := _casos(r).drop(index=["sem_carreta", "hub_longe"]))["hub_parte"].max() < 0.005
+        and outras["hub_abertos"].notna().any()
     ),
     "Cerca de metade das lojas espera mais": lambda r: (
         0.4 <= r.json("malha")["lojas"]["mais_lentas"] / r.json("dados")["lojas"] <= 0.6

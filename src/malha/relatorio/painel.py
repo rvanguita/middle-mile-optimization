@@ -276,7 +276,8 @@ def aba_prazo() -> None:
 def aba_hubs() -> None:
     t = resultados().tabela("quando_vale_o_hub")
     figura = go.Figure()
-    for cor, (custo, g) in zip(e.RAMPA, t.groupby("hub_fixo_semana"), strict=False):
+    custos = t.groupby("hub_fixo_semana")
+    for cor, (custo, g) in zip(e.rampa(len(custos)), custos, strict=True):
         figura.add_bar(
             x=[
                 f"{n} loja por viagem" if n == 1 else f"até {n} lojas"
@@ -309,7 +310,11 @@ def aba_hubs() -> None:
         "A coluna é o que a melhor malha encontrada economiza. "
         "O traço vai até onde nenhuma malha com hubs passa."
     )
-    st.markdown(f"A grade supõe que a loja receba carreta. {sem_carreta(resultados())}")
+    raio = resultados().cfg["limites"]["raio_do_hub_km"]
+    st.markdown(
+        "Todas as malhas da grade cumprem o prazo médio de hoje. Ela supõe que o hub só atenda "
+        f"loja a até {e.numero(raio)} km e que a loja receba carreta. {sem_carreta(resultados())}"
+    )
     mostrar(figura, "Economia dos hubs por lojas por viagem e custo fixo")
     colunas = {
         "paradas_por_rota": "Lojas por viagem, até",

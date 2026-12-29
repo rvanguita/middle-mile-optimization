@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import pyomo.environ as pyo
 
 from malha.dominio import Familia, Veiculo
-from malha.modelos.solver import SemSolucao, resolver
+from malha.modelos.solver import SemSolucao, resolver_ate_o_otimo
 
 FOLGA = 1e-9
 
@@ -149,7 +149,7 @@ def exato(itens: list[Item], frete: dict[Veiculo, float], **opcoes) -> list[Carg
     peso, volume = _medidas(itens)
     m.regras.add(sum(baus[b][0].carga_t * m.usa[b] for b in B) >= peso)
     m.regras.add(sum(baus[b][0].volume_m3 * m.usa[b] for b in B) >= volume)
-    resolver(m, **opcoes)
+    resolver_ate_o_otimo(m, **opcoes)
     return [
         Carga(
             baus[b][0], {f: round(m.leva[b, f].value) for f in familias if m.leva[b, f].value > 0.5}
@@ -179,5 +179,5 @@ def cabem(itens: list[Item], frota: Counter[Veiculo], **opcoes) -> bool:
         for f, i in familias.items():
             if i.familia.longo and not v.longo:
                 m.leva[b, f].fix(0)
-    r = resolver(m, **opcoes)
+    r = resolver_ate_o_otimo(m, **opcoes)
     return -r.custo >= sum(i.quantidade for i in itens) - 0.5
