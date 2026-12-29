@@ -1,4 +1,5 @@
-FROM python:3.13-slim
+# A versão exata, para a imagem refeita daqui a um ano usar o mesmo Python.
+FROM python:3.13.18-slim-trixie
 
 COPY --from=ghcr.io/astral-sh/uv:0.12.0 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
