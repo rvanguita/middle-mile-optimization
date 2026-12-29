@@ -52,8 +52,8 @@ def _baixar(url: str, destino: Path, md5: str | None = None) -> None:
     """Grava num arquivo temporário e só troca o nome no fim: download pela metade não fica."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     temporario = destino.with_name(destino.name + ".parte")
-    pedido = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(pedido, timeout=120) as resposta, temporario.open("wb") as saida:
+    # Sem trocar o User-Agent: o Zenodo recusa um programa que se diz navegador.
+    with urllib.request.urlopen(url, timeout=120) as resposta, temporario.open("wb") as saida:
         shutil.copyfileobj(resposta, saida)
     if md5 and (achado := hashlib.md5(temporario.read_bytes()).hexdigest()) != md5:
         temporario.unlink()
