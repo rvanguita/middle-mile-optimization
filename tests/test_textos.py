@@ -38,6 +38,7 @@ def test_todo_bloco_e_usado():
 # Todo número medido fica num bloco gerado. Os que podem estar na prosa, e de onde saem:
 A_MAO = {
     "12 m": ("config.yaml", "barra de 12 m"),
+    "700 km": ("config.yaml", "raio_do_hub_km: 700 #"),
     "95%": ("src/malha/cenarios/replicas.py", "confianca: float = 0.95"),
     "3 GB": ("compose.yaml", "mem_limit: 3g"),
     "(1989)": ("docs/SDD.md", "Salhi, S.; Rand, G. K. (1989)"),

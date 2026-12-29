@@ -29,6 +29,10 @@ ERROS = {
     "frete_zerado": ("Frete zerado", "refaz pela tabela de frete"),
 }
 OTIMO = "Distância máxima do ótimo"
+NAO_CABE = (
+    "¹ Não caberia na operação: passa de um limite, como a capacidade de um CD, o número de "
+    "veículos por dia numa loja ou o prazo máximo."
+)
 
 
 class Resultados:
@@ -87,6 +91,16 @@ def tabela(cabecalho: list[str], linhas: list[list]) -> str:
     return "\n".join(f"| {' | '.join(x)} |" for x in (cabecalho, marcas, *linhas))
 
 
+def marcar(valor: str, malha: dict) -> str:
+    """O valor de uma malha que não caberia na operação leva a nota de NAO_CABE."""
+    return valor if malha.get("cabe", True) else f"{valor} ¹"
+
+
+def com_nota(texto: str) -> str:
+    """O texto com a explicação da marca, se alguém a usou."""
+    return f"{texto}\n\n{NAO_CABE}" if " ¹" in texto else texto
+
+
 def com_sinal(texto: str) -> str:
     """Põe o + na frente do que é positivo. Zero e negativo ficam como estão."""
     positivo = not texto.startswith("−") and any(c in texto for c in "123456789")
@@ -95,6 +109,20 @@ def com_sinal(texto: str) -> str:
 
 def variacao(antes: float, depois: float, casas: int = 0) -> str:
     return com_sinal(e.porcento(depois / antes - 1, casas))
+
+
+def faixa_do_ganho(antes: dict, depois: dict) -> tuple[float, float]:
+    """O menor e o maior ganho possíveis entre duas malhas que o solver não fechou.
+
+    O ótimo de cada uma está entre o limite inferior e o custo encontrado.
+    """
+    return 1 - depois["custo"] / antes["limite"], 1 - depois["limite"] / antes["custo"]
+
+
+def longe_do_otimo(*malhas: dict) -> str:
+    """Por que uma comparação traz uma faixa, e não um número só."""
+    pior = max(1 - m["limite"] / m["custo"] for m in malhas)
+    return f"as duas malhas podem estar a até {e.porcento(pior, 1)} do ótimo"
 
 
 def mudanca(d: dict[str, float], unidade: Callable[[float], str]) -> str:
@@ -116,14 +144,18 @@ def pontos(valor: float) -> str:
 
 @bloco
 def resumo(r: Resultados) -> str:
-    hoje, nova, antes = (r.planos[p] for p in ("hoje", "completa", "localizacao"))
+    hoje, nova, antes, direta = (r.planos[p] for p in ("hoje", "completa", "localizacao", "direta"))
     lojas_por_viagem = r.cfg["limites"]["paradas_por_rota"]
     uma, varias = r.ganho_do_hub(1), r.ganho_do_hub(lojas_por_viagem)
     abertos = len(nova["hubs_abertos"])
-    menos, junto = 1 - nova["custo"] / hoje["custo"], 1 - nova["custo"] / antes["custo"]
+    menos, sobre_a_direta, junto = (1 - nova["custo"] / x["custo"] for x in (hoje, direta, antes))
+    junto_de, junto_ate = faixa_do_ganho(antes, nova)
     casos = r.json("cenarios")["simulacao"]["casos"]
     simulado = {p: e.dias(casos["normal"][p]["prazo_medio"]["media"]) for p in ("hoje", "completa")}
-    sem = r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]
+    raio = e.numero(r.cfg["cenarios"]["sensibilidade"]["hub_longe"]["limites"]["raio_do_hub_km"])
+    sem, longe = (
+        r.json("cenarios")["sensibilidade"][caso]["hub"] for caso in ("sem_carreta", "hub_longe")
+    )
     otif = {
         (caso, p): e.porcento(casos[caso][p]["otif"]["media"], 1)
         for caso in ("normal", "demanda_acima")
@@ -134,14 +166,19 @@ def resumo(r: Resultados) -> str:
         f"proposta custa {e.milhoes(nova['custo'])} por semana, contra {e.milhoes(hoje['custo'])}. "
         f"O prazo médio é de {e.dias(nova['prazo_medio'])} no plano, contra "
         f"{e.dias(hoje['prazo_medio'])} hoje; na simulação, de {simulado['completa']}, contra "
-        f"{simulado['hoje']}.",
+        f"{simulado['hoje']}. A melhor malha sem hub e com uma loja por viagem custa "
+        f"{e.milhoes(direta['custo'])} em {e.dias(direta['prazo_medio'])}; contra ela, a economia "
+        f"é de {e.porcento(sobre_a_direta)}.",
         f"**{f'{abertos} hubs' if abertos else 'Nenhum hub'}, se a loja recebe carreta.** Quando "
         f"cada viagem atende uma loja só, abrir hubs economiza {e.porcento(uma['parte'])}. Quando "
         f"pode atender até {lojas_por_viagem}, nenhuma malha com hubs economiza mais que "
-        f"{e.porcento(varias['parte_maxima'], 1)}. Sem carreta na loja, a conta muda: a melhor "
+        f"{e.porcento(varias['parte_maxima'], 1)}, ou {e.porcento(longe['parte_maxima'], 1)} se o "
+        f"hub puder atender loja a até {raio} km. Sem carreta na loja, a conta muda: a melhor "
         f"malha abre {len(sem['abertos'])} e economiza {e.porcento(sem['parte'], 1)}.",
         f"**Decidir tudo junto vale {e.porcento(junto)}.** Escolher os hubs primeiro e o resto "
-        f"depois leva a {e.milhoes(antes['custo'])} por semana.",
+        f"depois leva a {e.milhoes(antes['custo'])} por semana, com prazo médio de "
+        f"{e.dias(antes['prazo_medio'])}. O ganho exato fica entre {e.porcento(junto_de, 1)} e "
+        f"{e.porcento(junto_ate, 1)}, porque {longe_do_otimo(antes, nova)}.",
         f"**O preço é ter menos folga.** Na simulação do dia a dia, {otif['normal', 'completa']} "
         f"dos pedidos chegam inteiros e no prazo, contra {otif['normal', 'hoje']} na malha de "
         f"hoje. Se a demanda vier 10% acima do plano, são {otif['demanda_acima', 'completa']}, "
@@ -158,7 +195,7 @@ def passos(r: Resultados) -> str:
         linhas.append(
             [
                 e.PLANOS[nome],
-                e.milhoes(m["custo"]),
+                marcar(e.milhoes(m["custo"]), m),
                 variacao(antes, m["custo"], 1) if antes else "",
                 e.dias(m["prazo_medio"]),
                 e.porcento(m["ocupacao"]),
@@ -168,7 +205,7 @@ def passos(r: Resultados) -> str:
         )
         antes = m["custo"]
     cabecalho = ["Malha", "Custo por semana", "Sobre a anterior", "Prazo médio", "Ocupação"]
-    return tabela([*cabecalho, "Hubs", OTIMO], linhas)
+    return com_nota(tabela([*cabecalho, "Hubs", OTIMO], linhas))
 
 
 @bloco
@@ -203,6 +240,9 @@ def custos(r: Resultados) -> str:
         [rotulo, *(e.numero(r.planos[p][m] / 1e3) if r.planos[p][m] else "–" for p in nomes)]
         for m, rotulo in partes.items()
     ]
+    linhas.append(["Prazo médio", *(e.dias(r.planos[p]["prazo_medio"]) for p in nomes)])
+    gaps = [r.planos[p].get("gap") for p in nomes]
+    linhas.append([OTIMO, *("–" if gap is None else e.porcento(gap, 1) for gap in gaps)])
     return tabela(["R$ mil por semana", *(e.PLANOS[p] for p in nomes)], linhas)
 
 
@@ -424,10 +464,15 @@ def transporte(r: Resultados) -> str:
         for c in x["cds"].values()
     ]
     cabecalho = ["CD", "Capacidade (t)", "Hoje (t)", "Ótimo (t)", "Vale 1 t a mais"]
+    pago = x["frete_pago_na_troca"] / x["frete_pago_hoje"] - 1
     return (
-        f"Trocar o CD de {x['lojas_que_trocam_de_cd']} lojas, sem mudar mais nada, baixa o frete "
-        f"em {e.porcento(x['reducao'], 1)}. São {e.numero(x['t_que_trocam_de_cd'])} t por semana "
-        f"que mudam de origem.\n\n{tabela(cabecalho, linhas)}"
+        f"Com a carreta sempre cheia, trocar o CD de {x['lojas_que_trocam_de_cd']} lojas baixaria "
+        f"o frete em {e.porcento(x['reducao'], 1)}. São {e.numero(x['t_que_trocam_de_cd'])} t por "
+        f"semana que mudam de origem.\n\n{tabela(cabecalho, linhas)}\n\n"
+        "Mas a carreta de hoje não anda cheia. Com os mesmos dias e o mesmo veículo, essa troca "
+        f"{'aumenta' if pago > 0 else 'baixa'} o frete pago em {e.porcento(abs(pago), 1)}: as "
+        f"viagens vão de {e.numero(x['viagens_hoje'])} para {e.numero(x['viagens_na_troca'])} por "
+        "semana."
     )
 
 
@@ -472,14 +517,14 @@ def rotas(r: Resultados) -> str:
         [
             e.PLANOS[p],
             e.milhoes(x[p]["custo_antes"]),
-            e.milhoes(x[p]["custo"]),
+            marcar(e.milhoes(x[p]["custo"]), x[p]),
             variacao(x[p]["custo_antes"], x[p]["custo"], 1),
             e.dias(x[p]["prazo_medio"], 2),
         ]
         for p in ("direta", "hubs", "completa")
     ]
     cabecalho = ["Malha", "Antes do roteirizador", "Depois", "Variação", "Prazo médio depois"]
-    return tabela(cabecalho, linhas)
+    return com_nota(tabela(cabecalho, linhas))
 
 
 # --- Exercício 7: cenários -----------------------------------------------------------------------
@@ -509,13 +554,15 @@ def prazo(r: Resultados) -> str:
     antes = t[t["prazo_medio"] <= final["prazo_medio"] - 0.3]
     perto = antes.iloc[-1] if len(antes) else rapido
     ganho = final["prazo_medio"] - perto["prazo_medio"]
+    de, ate = max(0.0, perto["limite"] - final["custo"]), perto["custo"] - final["limite"]
     frases = [
         f"Tirar {e.dias(ganho, 2)} do prazo médio custa {e.mil(perto['custo'] - final['custo'])} "
-        f"por semana ({variacao(final['custo'], perto['custo'], 1)})."
+        f"por semana ({variacao(final['custo'], perto['custo'], 1)}). O valor exato fica entre "
+        f"{e.mil(de)} e {e.mil(ate)}, porque {longe_do_otimo(perto, final)}."
     ]
     if len(antes) > 1:
         frases.append(
-            f"Daí para baixo o preço sobe rápido: entregar em {e.dias(rapido['prazo_medio'])} "
+            f"Tirar mais que isso encarece rápido: entregar em {e.dias(rapido['prazo_medio'])} "
             f"custa {e.milhoes(rapido['custo'])}."
         )
     frases.append(
@@ -542,12 +589,15 @@ def sem_carreta(r: Resultados) -> str:
     """A hipótese que muda a decisão sobre os hubs."""
     x = r.json("cenarios")["sensibilidade"]["sem_carreta"]["hub"]
     if not x["abertos"]:
-        return "Mesmo que só truck e bitruck entrem na loja, a melhor malha continua sem hub."
+        return (
+            "Mesmo que só truck e bitruck entrem na loja, com o aço dobrado para caber neles, a "
+            "melhor malha continua sem hub."
+        )
     cidades = e.lista([r.nome(h).removeprefix("Hub ") for h in x["abertos"]])
     return (
-        f"Se só truck e bitruck entram na loja, a melhor malha abre hub em {cidades}, e custa "
-        f"{e.porcento(x['parte'], 1)} menos que a melhor sem hub. Nenhuma com hubs passaria de "
-        f"{e.porcento(x['parte_maxima'], 1)}."
+        "Se só truck e bitruck entram na loja, com o aço dobrado para caber neles, a melhor malha "
+        f"abre hub em {cidades}, e custa {e.porcento(x['parte'], 1)} menos que a melhor sem hub. "
+        f"Nenhuma com hubs passaria de {e.porcento(x['parte_maxima'], 1)}."
     )
 
 
@@ -557,7 +607,7 @@ def sensibilidade(r: Resultados) -> str:
     linhas = [
         [
             x["nome"],
-            e.milhoes(x["hoje"]) + ("" if x["hoje_cabe"] else " ¹"),
+            marcar(e.milhoes(x["hoje"]), {"cabe": x["hoje_cabe"]}),
             e.milhoes(x["hub"]["custo"]),
             e.porcento(-x["reducao"]),
             len(x["hub"]["abertos"]),
@@ -567,13 +617,7 @@ def sensibilidade(r: Resultados) -> str:
         for x in casos
     ]
     cabecalho = ["Hipótese", "Hoje", "Melhor malha", "Diferença", "Hubs", "Economia dos hubs"]
-    texto = tabela([*cabecalho, OTIMO], linhas)
-    if all(x["hoje_cabe"] for x in casos):
-        return texto
-    return (
-        f"{texto}\n\n¹ Nesse caso, a malha de hoje não caberia na operação: passa da capacidade de "
-        "um CD ou do limite de veículos por dia numa loja."
-    )
+    return com_nota(tabela([*cabecalho, OTIMO], linhas))
 
 
 @bloco
@@ -675,19 +719,23 @@ def folga(r: Resultados) -> str:
     """O plano que enche o veículo até o limite, no papel e no dia a dia."""
     casos = r.json("cenarios")["simulacao"]["casos"]
     com, sem = casos["normal"]["completa"], casos["sem_folga"]["sem_folga"]
-    papel = r.json("cenarios")["sensibilidade"]["sem_folga"]["hub"]["custo"]
-    ganho = 1 - papel / r.planos["completa"]["custo"]
+    papel, plano = r.json("cenarios")["sensibilidade"]["sem_folga"]["hub"], r.planos["completa"]
+    ganho = 1 - papel["custo"] / plano["custo"]
+    de, ate = (e.porcento(x, 1) for x in faixa_do_ganho(plano, papel))
     return (
         f"Planejar o veículo cheio até o limite parece {e.porcento(ganho, 1)} mais barato no "
-        f"plano. Na simulação, custa {e.milhoes(sem['custo']['media'])}, contra "
-        f"{e.milhoes(com['custo']['media'])} do plano com folga, e o OTIF vai de "
-        f"{e.porcento(com['otif']['media'], 1)} para {e.porcento(sem['otif']['media'], 1)}."
+        f"plano (entre {de} e {ate}, porque {longe_do_otimo(plano, papel)}). Na simulação, custa "
+        f"{e.milhoes(sem['custo']['media'])}, contra {e.milhoes(com['custo']['media'])} do plano "
+        f"com folga, e o OTIF vai de {e.porcento(com['otif']['media'], 1)} para "
+        f"{e.porcento(sem['otif']['media'], 1)}."
     )
 
 
 @bloco
 def hub_parado(r: Resultados) -> str:
     x = r.json("cenarios")["simulacao"]["hub_parado"]
+    if x is None:
+        return "Com uma loja por viagem, a melhor malha não abre hub, então não há o que parar."
     antes, depois = x["funcionando"], x["parado"]
     return (
         f"Na malha com hubs, fechar o maior deles ({x['nome']}) por uma semana leva o custo de "

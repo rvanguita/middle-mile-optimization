@@ -362,6 +362,24 @@
         "abertos": []
       }
     },
+    "hub_longe": {
+      "nome": "Hub atende loja a até 3.000 km",
+      "hoje": 3996632.062969,
+      "hoje_cabe": true,
+      "reducao": 0.414184,
+      "gap": 0.018675,
+      "hub": {
+        "custo_sem_hub": 2365662.613348,
+        "custo": 2341291.906299,
+        "limite": 2297568.714185,
+        "economia": 24370.707049,
+        "parte": 0.010302,
+        "parte_maxima": 0.028784,
+        "abertos": [
+          "hub_ribeirao_preto"
+        ]
+      }
+    },
     "sem_carreta": {
       "nome": "Carreta não entra na loja",
       "hoje": 4214644.97991,
@@ -1561,6 +1579,13 @@
       "custo": 2496757.101573,
       "limite": 2470287.127417,
       "gap": 0.010602,
+      "parou_no_tempo": false,
+      "parou_no_tempo_sem_hub": false
+    },
+    "hub_longe": {
+      "custo": 2341291.906299,
+      "limite": 2297568.714185,
+      "gap": 0.018675,
       "parou_no_tempo": false,
       "parou_no_tempo_sem_hub": false
     },

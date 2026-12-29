@@ -14,9 +14,9 @@ em que rota e em quantos dias da semana. Depois testa a resposta numa simulaçã
 ## O que o modelo achou
 
 <!-- tabela:resumo -->
-- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias.
-- **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
-- **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana.
+- **41% mais barata que a de hoje, com quase o mesmo prazo.** A malha proposta custa R$ 2,36 mi por semana, contra R$ 4,00 mi. O prazo médio é de 2,8 dias no plano, contra 2,9 dias hoje; na simulação, de 3,0 dias, contra 2,9 dias. A melhor malha sem hub e com uma loja por viagem custa R$ 3,45 mi em 2,8 dias; contra ela, a economia é de 32%.
+- **Nenhum hub, se a loja recebe carreta.** Quando cada viagem atende uma loja só, abrir hubs economiza 15%. Quando pode atender até 3, nenhuma malha com hubs economiza mais que 0,9%, ou 2,9% se o hub puder atender loja a até 3.000 km. Sem carreta na loja, a conta muda: a melhor malha abre 3 e economiza 5,0%.
+- **Decidir tudo junto vale 9%.** Escolher os hubs primeiro e o resto depois leva a R$ 2,59 mi por semana, com prazo médio de 2,9 dias. O ganho exato fica entre 7,8% e 9,5%, porque as duas malhas podem estar a até 1,0% do ótimo.
 - **O preço é ter menos folga.** Na simulação do dia a dia, 98,9% dos pedidos chegam inteiros e no prazo, contra 99,8% na malha de hoje. Se a demanda vier 10% acima do plano, são 90,6%, contra 99,2%.
 <!-- fim:resumo -->
 
@@ -55,13 +55,16 @@ com hubs conclui que deve abrir hubs. Com as duas saídas no mesmo modelo, a con
 | até 3 | 1,8% a 2,7% | 0,9% a 1,9% | 0,0% a 0,9% |
 <!-- fim:hub -->
 
-Cada célula traz a economia encontrada e a máxima possível. A leitura para esta operação: hub vale a pena
-quando as lojas não podem dividir viagem. Quando podem, só um hub barato se paga, e por pouco.
+Cada célula traz a economia encontrada e a máxima possível, sempre com o prazo médio de hoje como limite. A
+leitura para esta operação: hub vale a pena quando as lojas não podem dividir viagem. Com até duas por
+viagem, ele ainda se paga, mas rende bem menos. Com até três, só um hub barato se paga, e por pouco.
 
-Tudo isso supõe que a loja receba carreta, a primeira coisa a confirmar numa operação de verdade:
+Tudo isso supõe que um hub só atenda loja a até 700 km. Com um alcance bem maior, um hub passa a compensar,
+também por pouco ([análise de sensibilidade](docs/estudo.md#7-análise-de-sensibilidade)). E supõe que a loja
+receba carreta, a primeira coisa a confirmar numa operação de verdade:
 
 <!-- tabela:sem_carreta -->
-Se só truck e bitruck entram na loja, a melhor malha abre hub em Uberlândia, Duque de Caxias e Feira de Santana, e custa 5,0% menos que a melhor sem hub. Nenhuma com hubs passaria de 5,7%.
+Se só truck e bitruck entram na loja, com o aço dobrado para caber neles, a melhor malha abre hub em Uberlândia, Duque de Caxias e Feira de Santana, e custa 5,0% menos que a melhor sem hub. Nenhuma com hubs passaria de 5,7%.
 <!-- fim:sem_carreta -->
 
 Nesse caso, só o hub permite usar veículo grande em parte do caminho.
@@ -69,7 +72,7 @@ Nesse caso, só o hub permite usar veículo grande em parte do caminho.
 ## Quanto custa entregar mais rápido
 
 <!-- tabela:prazo -->
-Tirar 0,35 dia do prazo médio custa R$ 83 mil por semana (+3,5%). Daí para baixo o preço sobe rápido: entregar em 1,9 dia custa R$ 3,98 mi. Hoje se gastam R$ 4,00 mi para entregar em 2,9 dias.
+Tirar 0,35 dia do prazo médio custa R$ 83 mil por semana (+3,5%). O valor exato fica entre R$ 74 mil e R$ 104 mil, porque as duas malhas podem estar a até 0,9% do ótimo. Tirar mais que isso encarece rápido: entregar em 1,9 dia custa R$ 3,98 mi. Hoje se gastam R$ 4,00 mi para entregar em 2,9 dias.
 <!-- fim:prazo -->
 
 ![Custo mínimo por semana para cada prazo médio](docs/figuras/curva.png)
@@ -138,26 +141,28 @@ docker compose up painel             # painel em http://localhost:8510
 ```
 
 <!-- tabela:execucao -->
-A rodada completa levou 11,6 minutos e usou até 1,8 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
+A rodada completa levou 12,5 minutos e usou até 2,1 GB de memória. A etapa `relatorio`, que publica estes números, não entra na conta.
 
 | Etapa | Segundos | Pico de memória (MB) |
 | --- | ---: | ---: |
-| `dados` | 4 | 196 |
-| `diagnostico` | 3 | 274 |
-| `transporte` | 4 | 125 |
-| `hubs` | 22 | 1.047 |
-| `malha` | 101 | 1.216 |
-| `cargas` | 10 | 855 |
-| `rotas` | 15 | 371 |
-| `cenarios` | 534 | 1.879 |
-| **Total, e maior pico** | 694 | 1.879 |
+| `dados` | 4 | 242 |
+| `diagnostico` | 3 | 388 |
+| `transporte` | 3 | 126 |
+| `hubs` | 20 | 1.049 |
+| `malha` | 103 | 1.226 |
+| `cargas` | 10 | 857 |
+| `rotas` | 17 | 393 |
+| `cenarios` | 592 | 2.148 |
+| **Total, e maior pico** | 753 | 2.148 |
 <!-- fim:execucao -->
 
 O tempo muda com a máquina e com o que mais estiver rodando nela. Os resultados, não, em qualquer x86 com
 AVX2: a cada mudança, a CI refaz em outra máquina todas as etapas menos `cenarios`, a mais longa, e compara
 com o que está publicado.
 
-- **Outro cenário:** mude `config.yaml` (frete, demanda, custo do hub, prazo) e rode de novo.
+- **Outro cenário:** mude `config.yaml` (por exemplo `reajuste_frete`, `media_t`, `hub_fixo_semana` ou
+  `prazo_maximo_dias`) e rode de novo. As tabelas dos textos acompanham. As frases escritas à mão são do
+  cenário publicado, e `uv run pytest` mostra quais deixaram de valer.
 - **Uma etapa só:** `docker compose run --rm malha <etapa>`. `docker compose run --rm malha --help` lista
   todas.
 - **Versão reduzida:** `docker compose run --rm malha tudo --rapido`. Ela grava em `data/rapido/` e não
@@ -170,6 +175,8 @@ com o que está publicado.
 - Lojas, demanda e a malha de hoje são inventadas. O que se leva daqui é o método e a ordem de grandeza
   de cada decisão, não o valor da economia.
 - O frete é o piso legal da portaria de 28/09/2026, não o preço de mercado.
+- A resposta sobre os hubs depende de duas hipóteses: a loja recebe carreta, e um hub só atende loja a até
+  700 km.
 - O plano é para uma semana média, repetida. A sazonalidade pede refazer a grade.
 - O modelo não decide estoque nem horário de descarga em cada loja.
 
