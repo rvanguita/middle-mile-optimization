@@ -8,7 +8,7 @@ Resumo no [README](../README.md) · desenho técnico e formulação no [SDD](SDD
 ## 1. Contexto e problema
 
 **No negócio.** Uma rede de material de construção abastece as lojas direto dos centros de
-distribuição (CDs). Cada CD guarda só parte das famílias de produto, então cada loja recebe de dois a
+distribuição (CDs). Cada CD guarda só parte das famílias de produto, então cada loja recebe de três ou
 quatro CDs. Os produtos são pesados, a carreta viaja longe e boa parte do espaço vai vazio.
 
 Existem quatro saídas, e todas mexem umas nas outras:
@@ -78,14 +78,16 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 ## 6. Requisitos funcionais
 
 - **RF-01** [mínima] Recorte versionado das fontes públicas: distâncias rodoviárias, população, PIB,
-  piso de frete e limites de peso. Um comando refaz o recorte a partir da origem.
+  piso de frete e limites de peso. Um comando refaz o recorte a partir da origem. O PIB vem no recorte,
+  mas nenhum cálculo o usa: o tamanho da loja sai só da população.
 - **RF-02** [mínima] Gerador de 52 semanas de pedidos, viagens e remessas da malha atual, com semente
   fixa e erros inseridos de propósito, listados num gabarito.
 - **RF-03** [mínima] Limpeza em SQL que acha os erros do gabarito e registra o que fez com cada um.
 - **RF-04** [mínima] Diagnóstico em SQL: matriz origem–destino, custo por tonelada e por viagem,
   ocupação, quilômetros vazios, prazo, OTIF, fluxos ruins, oportunidades de consolidação e as medidas de
   acompanhamento por CD e por semana.
-- **RF-05** [mínima] Problema de transporte em Pyomo, com os preços-sombra da capacidade dos CDs.
+- **RF-05** [mínima] Problema de transporte em Pyomo, com os preços-sombra da capacidade dos CDs e o
+  efeito da troca de CD no frete que se paga.
 - **RF-06** [mínima] Localização de hubs com capacidade, conferida nas 37 instâncias da OR-Library.
 - **RF-07** [completa] Decomposição de Benders para o mesmo problema, com o mesmo ótimo.
 - **RF-08** [mínima] Empacotamento de paletes por peso, volume e compatibilidade: exato e heurística.
@@ -95,8 +97,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 - **RF-11** [mínima] Conferidor que recalcula custo, prazo e restrições de cada plano sem usar o modelo.
 - **RF-12** [completa] Curva custo × prazo, e a economia dos hubs conforme o custo fixo deles e o número de
   lojas por viagem.
-- **RF-13** [completa] Sensibilidade a frete, demanda, retorno vazio, capacidade, custo da parada, acesso da
-  carreta à loja e folga de projeto.
+- **RF-13** [completa] Sensibilidade a frete, demanda, retorno vazio, capacidade, custo da parada, distância
+  entre hub e loja, acesso da carreta à loja e folga de projeto.
 - **RF-14** [completa] Simulação da malha atual e da otimizada com os mesmos sorteios e intervalo de
   confiança.
 - **RF-15** [completa] Painel com o mapa de cada malha, a curva, os hubs, a sensibilidade e a simulação.
@@ -142,7 +144,7 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 | Custo por tonelada | custo por semana ÷ toneladas entregues |
 | Custo por viagem | frete ÷ número de viagens |
 | Ocupação | por viagem, o maior entre peso e volume usados ÷ capacidade; a média é por viagem |
-| Quilômetros vazios | km de volta sem carga ÷ km rodados |
+| Quilômetros vazios | km de volta sem carga ÷ (km de ida + km de volta sem carga) |
 | Prazo médio | dias do pedido à entrega, ponderados por tonelada |
 | OTIF | pedidos entregues inteiros e até a data prometida ÷ pedidos |
 | Distância até o ótimo (*gap*) | (custo − limite inferior) ÷ custo |
@@ -164,7 +166,8 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 - **Combinações acima de 57 t** exigem autorização especial de trânsito; por isso o rodotrem tem frota
   limitada e só anda entre CD e hub.
 - **Acesso à loja:** toda loja recebe carreta. É a hipótese que mais pesa na decisão sobre os hubs, e a
-  sensibilidade testa o contrário.
+  sensibilidade testa o contrário, com o aço dobrado para caber no truck.
+- **Alcance do hub:** um hub só atende loja a até 700 km. A sensibilidade testa 3.000 km.
 - **Horizonte:** uma semana média, repetida. A variação entra na simulação.
 
 ## 11. Riscos e ameaças à validade
@@ -174,6 +177,7 @@ painel, estudo escrito e tabelas prontas para o Power BI.
 | Malha atual inventada | ganho inflado | ganho por passo e comparação com a melhor malha direta |
 | Economia que só piora o prazo | conclusão errada | a proposta mantém o prazo médio de hoje, e a curva mostra o custo dos outros prazos |
 | Loja que não recebe carreta | os hubs voltam a compensar | caso próprio na sensibilidade; a condição vai junto da conclusão |
+| Limite de distância do hub | esconde um hub que se pagaria | caso próprio na sensibilidade; o limite vai junto da conclusão |
 | Modelo certo no papel e errado no código | número falso | casos de resposta conhecida e conferidor independente |
 | Média que não aguenta a variação | plano inviável na prática | folga de projeto e simulação |
 | Solver parado longe do ótimo | comparação injusta | *gap* publicado e testes de coerência entre cenários |

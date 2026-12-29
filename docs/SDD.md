@@ -53,12 +53,15 @@ src/malha/
 ├── plano.py          # um plano de malha e a medição dele
 ├── conferidor.py     # confere um plano sem usar o modelo
 ├── paralelo.py       # vários modelos lado a lado, um por processo
+├── geo.py            # distância em linha reta, para escolher as lojas
 ├── dados/            # downloads, recorte, demanda, histórico e erros
 ├── modelos/
 │   ├── transporte.py, hubs.py, cargas.py, rotas.py   # um por exercício
+│   ├── diretas.py    # a malha de hoje e a do veículo certo, que seguem regra e não solver
 │   ├── padroes.py    # entregas prontas e a frota mais barata de cada uma
 │   ├── malha.py      # o modelo integrado
-│   └── colunas.py    # rotas com várias lojas dentro dele, por geração de colunas
+│   ├── colunas.py    # rotas com várias lojas dentro dele, por geração de colunas
+│   └── solver.py     # o HiGHS pelo Pyomo: custo, limite inferior e se parou pelo relógio
 ├── cenarios/         # simulador, réplicas e troca de hipóteses
 ├── etapas/           # uma por comando: lê arquivos, chama o modelo, grava o resultado
 └── relatorio/        # figuras, blocos de texto, Power BI e painel
@@ -71,14 +74,16 @@ tests/                # uma prova por método e os testes dos resultados e dos t
 | Fonte | O que entra | Licença |
 | --- | --- | --- |
 | Saldanha (2024), *Road distances and trip duration matrix for Brazilian municipalities*, [Zenodo 11400243](https://doi.org/10.5281/zenodo.11400243) | distância rodoviária entre os municípios usados | CC-BY 4.0; malha viária do OpenStreetMap |
-| IBGE, SIDRA, tabelas [6579](https://sidra.ibge.gov.br/tabela/6579) e [5938](https://sidra.ibge.gov.br/tabela/5938) | população de 2026 e PIB de 2023 por município | dados públicos |
+| IBGE, SIDRA, tabelas [6579](https://sidra.ibge.gov.br/tabela/6579) e [5938](https://sidra.ibge.gov.br/tabela/5938) | população de 2026, que dá o tamanho das lojas, e PIB de 2023, que vem no recorte e nenhum cálculo usa | dados públicos |
 | IBGE, API de malhas | contorno dos estados | dados públicos |
 | [`kelvins/municipios-brasileiros`](https://github.com/kelvins/municipios-brasileiros) | latitude e longitude | MIT |
 | Portaria SUROC 22, de 28/09/2026, tabela A, carga geral | piso mínimo de frete por número de eixos | norma |
 | Resolução ANTT 5.867/2020, art. 5º, § 6º | retorno vazio: 92% do custo de deslocamento | norma |
 | Resolução CONTRAN 882/2021, art. 6º | limite de peso por conjunto de eixos | norma |
 | Lei 13.103/2015 | jornada do motorista | norma |
-| Beasley, [OR-Library](https://people.brunel.ac.uk/~mastjjb/jeb/info.html) | 37 instâncias de localização e 1 de roteirização | MIT |
+| Beasley, [OR-Library](https://people.brunel.ac.uk/~mastjjb/jeb/info.html) | 37 instâncias de localização e 1 de roteirização, a `vrpnc1` | MIT |
+| [CVRPLIB](https://galgos.inf.puc-rio.br/cvrplib/index.php/en/instances) | o ótimo da `vrpnc1`, que lá se chama CMT1: 524,61 | valor citado |
+| Hillier e Lieberman, *Introduction to Operations Research* | o exemplo de transporte da P&T Company, digitado em `transporte.py` | valores citados |
 
 **Contrato das distâncias:** 15.481.830 pares, sempre com origem menor que destino; metros e minutos.
 O recorte exige todos os pares entre os municípios usados, sem vazios. O arquivo original é conferido
@@ -147,6 +152,7 @@ local, família, veículo e plano.
 | $`\eta`$ | ocupação de projeto: o plano enche até aqui |
 | $`Q_o`$, $`Q_h`$ | capacidade semanal do CD e do hub |
 | $`G`$, $`g`$ | custo fixo semanal do hub e manuseio por tonelada |
+| $`\bar{L}`$ | distância máxima entre um hub e a loja que ele atende: 700 km, uma hipótese |
 
 ### 7.2 A régua de custo e de prazo
 
@@ -178,6 +184,9 @@ tonelada com a carreta cheia até $`\eta`$:
 
 O preço-sombra da capacidade de $`o`$ diz quanto o custo cai com uma tonelada a mais por semana ali.
 
+O frete com a carreta cheia serve para comparar CDs, mas não é o que se paga. Por isso a etapa mede também a
+troca com a regra de hoje: carreta de 5 eixos duas vezes por semana, cheia ou não.
+
 ### 7.4 Localização de hubs com capacidade
 
 $`y_h`$ abre o hub e $`x_{ih}`$ é a parte da loja $`i`$ atendida por ele. A malha direta entra como uma opção sem
@@ -187,6 +196,8 @@ custo fixo nem limite:
 \min \sum_h G_h y_h + \sum_{i,h} c_{ih} x_{ih} \quad \text{com} \quad \sum_h x_{ih} = 1, \quad \sum_i D_i x_{ih} \le Q_h y_h, \quad x_{ih} \le y_h
 ```
 
+Um hub a mais de $`\bar{L}`$ da loja não a atende: o custo do par fica alto demais para ser escolhido.
+
 **Benders.** Com os hubs fixados, sobra um problema de transporte. Os duais dele dão um corte no custo de
 atendimento $`\theta`$. O mestre escolhe os hubs com os cortes já conhecidos; o laço para quando o limite
 inferior do mestre encontra a melhor solução.
@@ -195,10 +206,12 @@ inferior do mestre encontra a melhor solução.
 
 **Padrão de entrega.** Um padrão $`p`$ é uma entrega pronta, que se repete $`f_p`$ dias por semana: a origem
 $`o_p`$ (CD ou hub), a sequência de lojas $`S_p`$, as famílias $`K_{pi}`$ que cada loja recebe e os veículos. O
-frete por semana $`c_p`$ é calculado antes do modelo.
+frete por semana $`c_p`$ é calculado antes do modelo. Padrão que sai de hub só existe para lojas a até
+$`\bar{L}`$ dele.
 
-- **Com uma loja,** usa a frota mais barata que leva a carga, achada por enumeração. Se entregar mais vezes
-  custa o mesmo, o padrão de menor frequência é descartado.
+- **Com uma loja,** usa a frota mais barata que leva a carga, com até 4 veículos por dia
+  (`veiculos_por_entrega`), achada por enumeração. Se entregar mais vezes custa o mesmo, o padrão de menor
+  frequência é descartado.
 - **Com duas ou três lojas,** um veículo por dia faz a rota toda, e todas recebem nos mesmos dias. O atraso
   de cada parada tem de caber na folga que a loja tem até o prazo máximo.
 
@@ -280,6 +293,11 @@ fica pior.
 Fora da sequência há mais uma malha, para medir o que se perde decidindo por partes: os hubs da seção 7.4
 ficam abertos, e o modelo decide o resto em volta deles, com rotas.
 
+Os dois primeiros passos seguem regra fixa. Se uma hipótese do `config.yaml` os faz passar de um limite, eles
+são medidos assim mesmo, porque servem de comparação: `cabe` fica falso em `malha.json`, e as tabelas trazem
+uma nota. As malhas otimizadas têm de passar no conferidor. Se nenhuma atende às restrições, a etapa para e
+diz em que caso.
+
 ### 7.8 Curva custo × prazo
 
 O limite $`T`$ da restrição 10 varia (*epsilon-constraint*). Cada ponto é resolvido por conta própria, lado a
@@ -296,21 +314,27 @@ e a melhor com hubs, de custo $`C_H`$ e limite inferior $`L_H`$:
 
 Se a busca com hubs termina sem abrir nenhum, o que ela achou conta para $`C_0`$, e não como economia.
 
-A mesma conta é feita em cada hipótese da sensibilidade. É ali que aparece a condição da resposta: sem
-carreta na loja, os hubs voltam a compensar.
+Todas essas malhas têm o prazo médio de hoje como limite. O custo do hub e o número de lojas por viagem da
+operação entram sempre na grade, mesmo fora da lista de `quando_vale_o_hub`.
+
+A mesma conta é feita em cada hipótese da sensibilidade. É ali que aparecem as condições da resposta: sem
+carreta na loja, os hubs voltam a compensar; com $`\bar{L}`$ de 3.000 km, um se paga, por pouco. O caso sem
+carreta supõe que o aço vá dobrado, porque a barra de 12 m não cabe em truck nem em bitruck.
 
 ### 7.10 Empacotamento
 
 $`m_{bk} \in \mathbb{Z}_+`$ é o número de paletes da família $`k`$ no veículo $`b`$ e $`s_b`$ diz se ele é usado.
 Minimiza-se o frete dos veículos usados, com limite de peso e volume em cada um e barras longas só em
-veículo longo. A heurística é a *first-fit decreasing*. O limite inferior é o maior entre peso total e
-volume total ÷ capacidade.
+veículo longo. A heurística é a *first-fit decreasing*. O limite inferior, em reais, é o maior entre três: o
+peso total ao menor frete por tonelada, o volume total ao menor frete por metro cúbico e o frete do veículo
+mais barato.
 
 ### 7.11 Rotas depois da malha
 
 Serve para comparar com a decisão conjunta. Para cada origem e cada grade de uma malha pronta, resolve-se
 uma roteirização com frota heterogênea que parte das rotas que a malha já tem. Cargas, origens e dias não
-mudam, e o prazo não é olhado. Só entram as linhas de um veículo por dia: as outras já enchem mais de um.
+mudam, e o prazo não é olhado: se a malha passa do prazo máximo, ela é medida e sai com a nota de que não
+caberia. Só entram as linhas de um veículo por dia: as outras já enchem mais de um.
 
 A volta ao ponto de partida custa menos que a ida (seção 7.2), então a matriz de distâncias é assimétrica.
 Uma rota custa aqui o mesmo que no modelo integrado. Limites: peso, volume, barras longas e número de
@@ -338,13 +362,13 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 
 - **CLI:** `malha <etapa> [--rapido]`.
 - **Docker:** `docker compose run --rm malha <etapa>` e `docker compose up painel`, na porta 8510.
-- **Configuração:** `config.yaml`. Toda hipótese diz "hipótese"; o resto cita a fonte.
-- **Painel:** resumo, mapa de cada malha com a tabela de linhas, curva, hubs, sensibilidade e simulação. Só
-  lê `data/resultados/`.
+- **Configuração:** `config.yaml`. Toda hipótese diz "hipótese"; o que vem de norma cita a fonte.
+- **Painel:** resumo, mapa de cada malha com a tabela de linhas, curva, hubs, sensibilidade e simulação. Não
+  resolve nada: lê `data/resultados/`, o recorte de `data/referencia/` e o `config.yaml`.
 
 ## 9. Infraestrutura, CI/CD e segredos
 
-- **Imagem:** `python:3.13-slim` com o `uv`, usuário sem privilégio e 3 GB de limite, sem swap.
+- **Imagem:** `python:3.13.18-slim-trixie` com o `uv`, usuário sem privilégio e 3 GB de limite, sem swap.
 - **Serviços:** `malha` roda sem rede; `painel` publica a porta só em `127.0.0.1`; `fontes` é o único que usa
   a internet.
 - **Arquivos:** o contêiner escreve em `data/`, `docs/` e `README.md` com o dono 1000:1000. Para outro
@@ -356,7 +380,8 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 ## 10. Observabilidade e custo
 
 - Cada solução registra objetivo, limite inferior, distância até o ótimo e se parou pelo tempo. Isso vai
-  para `malha.json` e, nos cenários, para `solucoes` em `cenarios.json`.
+  para `malha.json` e, nos cenários, para `solucoes` em `cenarios.json`. A localização de hubs e as cargas
+  são publicadas como ótimas: se o tempo acabar antes, a etapa falha.
 - `tudo` grava tempo e pico de memória por etapa em `data/resultados/execucao.json`. O pico soma o processo
   e os filhos dele, lido a cada meio segundo.
 - Custo: zero.
@@ -372,6 +397,8 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 
 | Teste | O que guarda |
 | --- | --- |
+| Fontes | o download passa numa fonte que recusa navegador, e arquivo diferente do publicado não fica; o recorte refeito é o publicado, menos as somas dos municípios vizinhos |
+| Configuração | dois cenários bem diferentes do publicado rodam até o relatório; um prazo impossível diz em que caso |
 | Transporte | o exemplo P&T de Hillier e Lieberman dá 152.535 |
 | Hubs | 37 ótimos publicados; Benders dá os mesmos |
 | Cargas | exato igual à força bruta em casos pequenos; heurística nunca melhor que o limite inferior |
@@ -386,7 +413,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Acompanhamento | a soma dos CDs em cada semana é a da rede inteira |
 | Simulação | sem variabilidade, repete o custo do plano (com hubs, a menos de 0,5%) e fica a menos de 0,1 dia do prazo; nenhum pedido some; conta certo as semanas acima da capacidade |
 | Resultados | cada plano publicado passa no conferidor, e o custo se repete; cada passo custa no máximo o anterior; nenhuma solução parou pelo relógio |
-| Power BI | os CSVs publicados são os que os resultados geram; os totais fecham com os planos, e toda chave existe na dimensão |
+| Power BI | os CSVs publicados são os que os resultados geram; os totais fecham com os planos, toda loja tem frete, e toda chave existe na dimensão |
 | Painel | as seis abas abrem sem erro; cada malha, origem e caso mostra o que está nos resultados |
 | Reprodução | o NumPy só usa as instruções que geraram os resultados, e a BLAS não muda as frotas; na CI, em outra máquina, as etapas menos `cenarios` dão os mesmos números, textos e figuras |
 | Textos | blocos em dia, nenhum número medido fora deles; as conclusões escritas à mão conferem com os dados |
@@ -402,6 +429,7 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
 | Caminho mais curto entre cidades | uma parada a mais nunca encurta a viagem | o caminho mais rápido, como vem da fonte |
 | Meio CC por parada a mais | a norma não trata de várias descargas; metade do CC é a parte da descarga. A sensibilidade testa o dobro | parada de graça, que favorece rotas longas |
 | Toda loja recebe carreta | a malha de hoje já entrega de carreta. A sensibilidade testa o contrário, e a decisão sobre os hubs muda | restrição por loja, um dado que a operação hipotética não tem |
+| Hub só atende loja a até 700 km | o hub serve a uma região: 700 km são pouco mais de um dia de estrada. A sensibilidade testa 3.000 km, e um hub passa a se pagar, por pouco | raio sem limite como caso base, que põe um hub para atender lojas a vários dias de estrada |
 | *Epsilon-constraint* na curva | acha também os pontos que a soma ponderada pula | soma ponderada de custo e prazo |
 | Pontos da curva resolvidos separados | rodam lado a lado, e a coerência entre eles é garantida depois | um partindo da solução do outro, em fila |
 | Frota dimensionada, não cobrada | o piso da ANTT já inclui o custo fixo do veículo | custo fixo por veículo, contado duas vezes |
@@ -430,6 +458,8 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
   [10.1057/jors.1990.166](https://doi.org/10.1057/jors.1990.166)
 - Benders, J. F. (1962). Partitioning procedures for solving mixed-variables programming problems.
   [10.1007/BF01386316](https://doi.org/10.1007/BF01386316)
+- Christofides, N.; Mingozzi, A.; Toth, P. (1979). The vehicle routing problem. Em *Combinatorial
+  Optimization*, Wiley, cap. 11. É a origem da instância CMT1.
 - Crainic, T. G. (2000). Service network design in freight transportation.
   [10.1016/S0377-2217(99)00233-7](https://doi.org/10.1016/S0377-2217(99)00233-7)
 - Daskin, M. S. (2013). Network and Discrete Location.
@@ -438,6 +468,8 @@ O histórico da etapa `dados` sai do mesmo simulador, com a malha atual.
   decomposition. [10.1287/mnsc.20.5.822](https://doi.org/10.1287/mnsc.20.5.822)
 - Golden, B. et al. (1984). The fleet size and mix vehicle routing problem.
   [10.1016/0305-0548(84)90007-8](https://doi.org/10.1016/0305-0548(84)90007-8)
+- Hillier, F. S.; Lieberman, G. J. *Introduction to Operations Research*. McGraw-Hill. É a origem do
+  exemplo da P&T Company.
 - Lübbecke, M. E.; Desrosiers, J. (2005). Selected topics in column generation.
   [10.1287/opre.1050.0234](https://doi.org/10.1287/opre.1050.0234)
 - Magnanti, T. L.; Wong, R. T. (1984). Network design and transportation planning: models and algorithms.

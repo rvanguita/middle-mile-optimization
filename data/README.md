@@ -17,7 +17,7 @@ O que está fora do git volta com `docker compose run --rm malha tudo`. O contra
 | Arquivo | Fonte | Licença |
 | --- | --- | --- |
 | `referencia/distancias.csv` | Saldanha, R. (2024). *Road distances and trip duration matrix for Brazilian municipalities*. Zenodo. [10.5281/zenodo.11400243](https://doi.org/10.5281/zenodo.11400243) | [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `referencia/municipios.csv`: população e PIB | IBGE, SIDRA, tabelas [6579](https://sidra.ibge.gov.br/tabela/6579) e [5938](https://sidra.ibge.gov.br/tabela/5938) | dados públicos |
+| `referencia/municipios.csv`: população e PIB (este, nenhum cálculo usa) | IBGE, SIDRA, tabelas [6579](https://sidra.ibge.gov.br/tabela/6579) e [5938](https://sidra.ibge.gov.br/tabela/5938) | dados públicos |
 | `referencia/municipios.csv`: coordenadas | [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) | [MIT](referencia/licencas/municipios-brasileiros.txt), © 2016 Kelvin S. do Prado |
 | `referencia/ufs.geojson` | IBGE, API de malhas territoriais | dados públicos |
 | `referencia/piso_frete.csv` | Portaria SUROC 22, de 28/09/2026, tabela A, carga geral | norma |
